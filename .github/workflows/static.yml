@@ -53,6 +53,30 @@ jobs:
           built = datetime.datetime.now(datetime.timezone.utc).isoformat()
           json.dump({'built': built, 'files': files}, open(os.path.join(root, 'files.json'), 'w'), ensure_ascii=False)
           PY
+      - name: Spiele-Ordner vorbereiten (Spieleliste)
+        run: |
+          mkdir -p spiele
+          python3 - <<'PY'
+          import json, os, re, html, subprocess, datetime
+          root = 'spiele'
+          files = []
+          for n in sorted(os.listdir(root)):
+              p = os.path.join(root, n)
+              if not os.path.isfile(p) or n == 'index.html' or n.startswith('.') or not n.lower().endswith(('.html', '.htm')):
+                  continue
+              title = ''
+              try:
+                  m = re.search(r'<title[^>]*>(.*?)</title>', open(p, encoding='utf-8', errors='ignore').read(), re.I | re.S)
+                  if m:
+                      title = html.unescape(re.sub(r'\s+', ' ', m.group(1))).strip()[:60]
+              except Exception:
+                  pass
+              date = subprocess.run(['git', 'log', '-1', '--format=%cI', '--', p],
+                                    capture_output=True, text=True).stdout.strip()
+              files.append({'name': n, 'title': title, 'date': date})
+          built = datetime.datetime.now(datetime.timezone.utc).isoformat()
+          json.dump({'built': built, 'files': files}, open(os.path.join(root, 'files.json'), 'w'), ensure_ascii=False)
+          PY
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact
