@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dino Dash</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: white; color: #24302b;
+    font-family: Arial, sans-serif; text-align: center;
+    touch-action: manipulation;
+  }
+  main { width: min(900px, 96vw); margin: 18px auto; }
+  h1 { margin: 8px 0; color: #347a4a; }
+  #hud { display: flex; justify-content: space-between; margin: 8px 4px; font-size: 18px; }
+  canvas {
+    width: 100%; height: auto; display: block; background: #fff;
+    border: 2px solid #dce7de; border-radius: 12px; touch-action: none;
+  }
+  button {
+    border: 0; border-radius: 12px; padding: 12px 24px;
+    background: #347a4a; color: white; font-size: 18px;
+    font-weight: bold; cursor: pointer; margin: 10px 5px;
+    touch-action: manipulation;
+  }
+  button:active { transform: scale(.97); }
+  #jump { background: #e68a32; min-width: 180px; }
+  #message { min-height: 26px; font-size: 17px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Dino Dash</h1>
+  <div id="hud"><span>Punkte: <b id="score">0</b></span><span>Rekord: <b id="best">0</b></span></div>
+  <canvas id="game" width="800" height="400" aria-label="Dino Dash"></canvas>
+  <div id="message">Springe über Kakteen und Steine!</div>
+  <button id="start">Start</button>
+  <button id="jump">Springen!</button>
+</main>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const scoreEl = document.getElementById("score");
+const bestEl = document.getElementById("best");
+const message = document.getElementById("message");
+const startBtn = document.getElementById("start");
+const jumpBtn = document.getElementById("jump");
+
+let best = 0;
+try { best = Number(localStorage.getItem("dinoDashBest")) || 0; } catch {}
+bestEl.textContent = best;
+
+const ground = 330;
+const dino = { x: 100, y: ground - 52, w: 48, h: 52, vy: 0, jumping: false };
+let obstacles = [], score = 0, running = false, last = 0, spawnIn = 0;
+
+function drawDino() {
+  const x = dino.x, y = dino.y;
+  ctx.fillStyle = "#4b9b59";
+  ctx.fillRect(x + 5, y + 18, 34, 30);
+  ctx.fillRect(x + 25, y + 3, 24, 24);
+  ctx.fillRect(x + 39, y + 14, 14, 11);
+  ctx.fillRect(x, y + 25, 12, 9);
+  ctx.fillStyle = "#26352a";
+  ctx.fillRect(x + 40, y + 9, 4, 4);
+  ctx.fillStyle = "#357441";
+  ctx.fillRect(x + 10, y + 45, 10, 7);
+  ctx.fillRect(x + 29, y + 45, 10, 7);
+}
+function drawObstacle(o) {
+  ctx.fillStyle = o.type === "Kaktus" ? "#32934b" : "#777f82";
+  if (o.type === "Kaktus") {
+    ctx.fillRect(o.x + 10, ground - o.h, 16, o.h);
+    ctx.fillRect(o.x, ground - o.h + 13, 12, 8);
+    ctx.fillRect(o.x, ground - o.h + 13, 7, 20);
+    ctx.fillRect(o.x + 24, ground - o.h + 21, 12, 8);
+    ctx.fillRect(o.x + 29, ground - o.h + 21, 7, 18);
+  } else {
+    ctx.beginPath();
+    ctx.ellipse(o.x + o.w / 2, ground - o.h / 2, o.w / 2, o.h / 2, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+function paint() {
+  ctx.clearRect(0, 0, 800, 400);
+  ctx.strokeStyle = "#a9b8aa";
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(0, ground); ctx.lineTo(800, ground); ctx.stroke();
+  ctx.fillStyle = "#b8c2b9";
+  for (let i = 0; i < 800; i += 40) ctx.fillRect(i, ground + 14, 15, 2);
+  drawDino();
+  obstacles.forEach(drawObstacle);
+  if (!running && score === 0) {
+    ctx.fillStyle = "#52715a"; ctx.font = "20px Arial"; ctx.textAlign = "center";
+    ctx.fillText("Drücke Start und springe über die Hindernisse!", 400, 220);
+  }
+}
+function jump() {
+  if (running && !dino.jumping) {
+    dino.vy = -13; dino.jumping = true;
+  }
+}
+function startGame() {
+  score = 0; obstacles = []; spawnIn = 65;
+  dino.y = ground - dino.h; dino.vy = 0; dino.jumping = false;
+  running = true; last = 0;
+  scoreEl.textContent = "0";
+  message.textContent = "Springe über die Hindernisse!";
+  startBtn.hidden = true;
+  paint();
+  requestAnimationFrame(loop);
+}
+function endGame() {
+  running = false;
+  const newRecord = score > best;
+  if (newRecord) {
+    best = score; bestEl.textContent = best;
+    try { localStorage.setItem("dinoDashBest", String(best)); } catch {}
+    message.textContent = "Neuer Rekord! Du hast deinen bisherigen Rekord geknackt!";
+  } else {
+    message.textContent = "Oh nein, du bist angestoßen! Versuch es noch einmal.";
+  }
+  startBtn.textContent = "Nochmal spielen";
+  startBtn.hidden = false;
+  paint();
+}
+function loop(time) {
+  if (!running) return;
+  const step = Math.min((time - (last || time)) / 16.67, 2);
+  last = time;
+  score += step * 0.12;
+  const shown = Math.floor(score);
+  scoreEl.textContent = shown;
+  const speed = 5 + Math.floor(shown / 300) * 0.7;
+
+  dino.y += dino.vy * step;
+  dino.vy += 0.65 * step;
+  if (dino.y >= ground - dino.h) {
+    dino.y = ground - dino.h; dino.vy = 0; dino.jumping = false;
+  }
+  spawnIn -= step;
+  if (spawnIn <= 0) {
+    const cactus = Math.random() < 0.6;
+    obstacles.push({
+      x: 820, w: cactus ? 36 : 34,
+      h: cactus ? 48 + Math.random() * 18 : 25 + Math.random() * 12,
+      type: cactus ? "Kaktus" : "Stein"
+    });
+    spawnIn = 75 + Math.random() * 45;
+  }
+  obstacles.forEach(o => o.x -= speed * step);
+  obstacles = obstacles.filter(o => o.x + o.w > 0);
+
+  for (const o of obstacles) {
+    if (dino.x + 38 > o.x + 3 && dino.x + 8 < o.x + o.w - 2 &&
+        dino.y + dino.h - 5 > ground - o.h + 4) {
+      endGame(); return;
+    }
+  }
+  paint();
+  requestAnimationFrame(loop);
+}
+
+startBtn.addEventListener("click", startGame);
+jumpBtn.addEventListener("pointerdown", e => { e.preventDefault(); jump(); });
+canvas.addEventListener("pointerdown", jump);
+document.addEventListener("keydown", e => {
+  if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key)) e.preventDefault();
+  if (e.key === " " || e.key === "ArrowUp") jump();
+}, { passive: false });
+paint();
+</script>
+</body>
+</html>

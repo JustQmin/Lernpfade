@@ -1,0 +1,228 @@
+<!doctype html>
+<!-- Chickennugget World – Erstellt mit KI-Unterstützung -->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chickennugget World</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#e3f3d8;color:#263b29;font-family:system-ui,sans-serif;text-align:center}
+main{max-width:850px;margin:auto;padding:12px}
+h1{margin:4px;font-size:clamp(24px,5vw,36px)}
+#score{font-weight:bold;margin:8px}
+canvas{width:min(100%,800px);height:auto;border:4px solid #487b3b;border-radius:14px;display:block;margin:auto}
+#message{min-height:28px;margin:8px}
+button{border:0;border-radius:12px;background:#ffd05c;padding:10px 16px;margin:4px;font-size:16px;font-weight:bold;cursor:pointer;touch-action:manipulation}
+button:hover{background:#ffb936}
+#screen{position:fixed;inset:0;background:#16351dcc;display:grid;place-items:center;padding:16px;z-index:5}
+#card{max-width:480px;background:#fff6d9;border:4px solid #ffd45e;border-radius:20px;padding:22px}
+#card p{line-height:1.5}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>🐔 Chickennugget World 🐣</h1>
+<div id="score">Mahlzeiten: 0 von 3</div>
+<canvas id="game" width="800" height="500"></canvas>
+<div id="message">Bewege das Huhn mit W, A, S, D.</div>
+<div id="actions"></div>
+</main>
+<div id="screen"><div id="card">
+<h1>🐣 Chickennugget World</h1>
+<p>Brüte Eier aus und pass auf deine Küken auf. Laufe selbst durch den Supermarkt und sammle Zutaten ein. Esst drei gemeinsame Mahlzeiten, bis ihr alle fröhlich satt und rund seid!</p>
+<p><b>Steuerung:</b> W, A, S, D zum Laufen. Aktionen mit der Maus.</p>
+<button id="start" type="button">Los geht’s!</button>
+</div></div>
+<script>
+const canvas=document.querySelector("#game"),ctx=canvas.getContext("2d");
+const actions=document.querySelector("#actions"),message=document.querySelector("#message");
+const score=document.querySelector("#score"),screen=document.querySelector("#screen");
+const card=document.querySelector("#card"),keys={};
+const goods=[
+  {name:"Nugget-Basis",icon:"🥡",x:190,y:185,bought:false},
+  {name:"Panade",icon:"🍞",x:400,y:300,bought:false},
+  {name:"Öl",icon:"🫒",x:610,y:185,bought:false}
+];
+let stage="start",hen={x:400,y:350},chicks=[],meals=0,eggTimer=0;
+let ovenTimer=0,coated=false,ovenReady=false,last=0;
+
+function say(text){message.textContent=text}
+function addButton(text,action){
+  const b=document.createElement("button");
+  b.type="button";b.textContent=text;b.addEventListener("click",action);
+  actions.appendChild(b);
+}
+function refresh(){
+  actions.innerHTML="";
+  if(stage==="nest"){
+    addButton(eggTimer?"Eier werden gewärmt…":"Eier ausbrüten",()=>{
+      if(!eggTimer){eggTimer=performance.now()+3500;say("Warte kurz, bis die Küken schlüpfen!");refresh()}
+    });
+  }else if(stage==="meadow"){
+    addButton("Zum Supermarkt laufen 🛒",()=>{
+      stage="shop";hen={x:80,y:420};
+      say("Lauf zu den Regalen und drück in der Nähe auf Einkaufen.");
+      refresh();
+    });
+  }else if(stage==="shop"){
+    addButton("Einkaufen 🛒",()=>{
+      const nearby=goods.find(g=>!g.bought&&Math.hypot(hen.x-g.x,hen.y-g.y)<75);
+      if(nearby){
+        nearby.bought=true;
+        say(nearby.name+" ist im Einkaufskorb!");
+        refresh();
+      }else if(goods.every(g=>g.bought)){
+        say("Alles ist eingekauft! Geh jetzt mit dem anderen Knopf zur Küche.");
+      }else{
+        say("Geh näher an eine noch nicht eingekaufte Zutat heran.");
+      }
+    });
+    if(goods.every(g=>g.bought)){
+      addButton("Mit dem Einkauf zur Küche 🍳",()=>{
+        stage="kitchen";hen={x:400,y:360};coated=false;ovenReady=false;ovenTimer=0;
+        say("Alles eingekauft! Jetzt beginnt das Kochen.");
+        refresh();
+      });
+    }
+  }else if(stage==="kitchen"){
+    if(!coated)addButton("Nuggets panieren",()=>{
+      coated=true;say("Prima paniert! Jetzt müssen die Nuggets backen.");refresh();
+    });
+    else if(ovenReady)addButton("Zusammen essen 🍽️",eat);
+    else if(!ovenTimer)addButton("In den Ofen schieben",()=>{
+      ovenTimer=performance.now()+3000;say("Die Nuggets backen. Warte einen kleinen Moment…");refresh();
+    });
+    else addButton("Die Nuggets backen…",()=>{});
+  }
+}
+function startGame(){
+  stage="nest";hen={x:400,y:350};chicks=[];meals=0;eggTimer=0;ovenTimer=0;
+  coated=false;ovenReady=false;goods.forEach(g=>g.bought=false);
+  score.textContent="Mahlzeiten: 0 von 3";
+  say("Brüte die Eier aus! Pass später gut auf die Küken auf.");
+  screen.classList.add("hidden");refresh();
+}
+function endGame(title){
+  screen.classList.remove("hidden");
+  card.innerHTML="<h1>"+title+"</h1><p>Ihr habt "+meals+" Mahlzeiten zusammen gegessen.</p><button id='again' type='button'>Nochmal spielen</button>";
+  document.querySelector("#again").addEventListener("click",startGame);
+}
+function eat(){
+  meals++;score.textContent="Mahlzeiten: "+meals+" von 3";
+  if(meals>=3){stage="win";endGame("Gewonnen! Alle sind fröhlich satt und rund! 🎉")}
+  else{
+    stage="shop";hen={x:80,y:420};goods.forEach(g=>g.bought=false);
+    say("Lecker! Laufe wieder durch den Laden und sammle Zutaten.");refresh();
+  }
+}
+function drawChicken(x,y){
+  ctx.save();ctx.translate(x,y);
+  ctx.fillStyle="rgba(50,70,35,.22)";ctx.beginPath();ctx.ellipse(0,10,30,8,0,0,7);ctx.fill();
+  ctx.fillStyle="#d88922";ctx.fillRect(-13,2,4,13);ctx.fillRect(9,2,4,13);
+  let body=ctx.createRadialGradient(-12,-20,3,0,-7,38);
+  body.addColorStop(0,"#fffef0");body.addColorStop(.7,"#f4e9c7");body.addColorStop(1,"#c9b98f");
+  ctx.fillStyle=body;ctx.beginPath();ctx.ellipse(0,-5,30,24,-.12,0,7);ctx.fill();
+  ctx.fillStyle="#fff8df";ctx.beginPath();ctx.ellipse(-25,-15,10,8,-.5,0,7);ctx.fill();
+  ctx.beginPath();ctx.ellipse(-22,-23,7,6,-.5,0,7);ctx.fill();
+  ctx.fillStyle="#e5d8b6";ctx.beginPath();ctx.ellipse(-3,-4,18,12,.35,0,7);ctx.fill();
+  let head=ctx.createRadialGradient(12,-32,2,20,-24,22);
+  head.addColorStop(0,"#fffef2");head.addColorStop(1,"#dfd2b0");
+  ctx.fillStyle=head;ctx.beginPath();ctx.ellipse(18,-24,18,17,0,0,7);ctx.fill();
+  ctx.fillStyle="#e94b43";ctx.beginPath();ctx.ellipse(12,-41,5,8,0,0,7);ctx.fill();
+  ctx.beginPath();ctx.ellipse(21,-42,5,8,0,0,7);ctx.fill();
+  ctx.fillStyle="#f2a52e";ctx.beginPath();ctx.moveTo(32,-24);ctx.lineTo(46,-19);ctx.lineTo(32,-15);ctx.fill();
+  ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(23,-28,5,0,7);ctx.fill();
+  ctx.fillStyle="#263238";ctx.beginPath();ctx.arc(25,-28,2.5,0,7);ctx.fill();
+  ctx.restore();
+}
+function draw(){
+  ctx.clearRect(0,0,800,500);
+  if(stage==="shop"){
+    ctx.fillStyle="#e9f4ff";ctx.fillRect(0,0,800,500);
+    ctx.fillStyle="#d9b979";ctx.fillRect(0,65,800,30);
+    ctx.fillStyle="#6085a3";ctx.fillRect(22,105,756,340);
+    ctx.fillStyle="#eee2c8";ctx.fillRect(48,125,704,300);
+    ctx.fillStyle="#9b6842";
+    for(const x of [130,340,550]){ctx.fillRect(x,120,18,295);ctx.fillRect(x+120,120,18,295)}
+    ctx.fillStyle="#283b50";ctx.font="bold 28px sans-serif";ctx.textAlign="center";
+    ctx.fillText("🛒 SUPERMARKT",400,48);
+    for(const g of goods){
+      ctx.fillStyle=g.bought?"#a4d7a2":"#fff";ctx.fillRect(g.x-45,g.y-44,90,70);
+      ctx.strokeStyle="#755633";ctx.strokeRect(g.x-45,g.y-44,90,70);
+      ctx.font="34px sans-serif";ctx.fillText(g.bought?"✅":g.icon,g.x,g.y+5);
+      ctx.font="14px sans-serif";ctx.fillStyle="#273";
+      ctx.fillText(g.bought?"Eingekauft":g.name,g.x,g.y+43);
+    }
+    ctx.fillStyle="#426b3b";ctx.font="16px sans-serif";
+    ctx.fillText("Laufe zu den Waren und drücke den Einkaufs-Knopf.",400,475);
+  }else if(stage==="kitchen"){
+    ctx.fillStyle="#fff0d7";ctx.fillRect(0,0,800,500);
+    ctx.fillStyle="#d98d55";ctx.fillRect(45,90,710,340);
+    ctx.fillStyle="#fff";ctx.font="bold 32px sans-serif";ctx.textAlign="center";
+    ctx.fillText("🍳 KÜCHE",400,55);
+    ctx.font="72px sans-serif";ctx.fillText(coated?"🥣 🍗 🍞":"🥣 🍗",400,245);
+    ctx.fillStyle="#633";ctx.fillRect(540,270,130,120);
+    ctx.fillStyle="#ffd58a";ctx.fillRect(555,287,100,83);
+    if(ovenTimer||ovenReady){
+      ctx.fillStyle="#422";ctx.font="20px sans-serif";
+      ctx.fillText(ovenReady?"FERTIG!":"Backzeit…",605,340);
+    }
+  }else{
+    ctx.fillStyle="#9bdc76";ctx.fillRect(0,0,800,500);
+    ctx.fillStyle="#71c25d";
+    for(let i=0;i<18;i++){ctx.beginPath();ctx.arc((i*89)%800,(i*57)%500,24,0,7);ctx.fill()}
+    ctx.font="52px sans-serif";ctx.textAlign="center";ctx.fillText("🪺",400,310);
+    ctx.font="26px sans-serif";ctx.fillText("🌼     🌷     🌼     🌷     🌼",400,455);
+    if(stage==="nest"){
+      ctx.fillStyle="#263";ctx.font="22px sans-serif";
+      ctx.fillText(eggTimer?"🥚 Die Eier werden warm!":"Brüte die Eier aus!",400,390);
+    }
+  }
+  for(const ch of chicks){
+    ctx.font=(32+meals*5)+"px sans-serif";ctx.textAlign="center";ctx.fillText("🐥",ch.x,ch.y);
+  }
+  if(!["start","win","lost"].includes(stage))drawChicken(hen.x,hen.y);
+}
+function loop(now){
+  const dt=Math.min((now-last)/1000,.04);last=now;
+  if(stage==="nest"||stage==="meadow"||stage==="shop"){
+    let dx=(keys.d?1:0)-(keys.a?1:0),dy=(keys.s?1:0)-(keys.w?1:0);
+    const len=Math.hypot(dx,dy)||1;
+    hen.x=Math.max(35,Math.min(765,hen.x+dx/len*190*dt));
+    hen.y=Math.max(55,Math.min(465,hen.y+dy/len*190*dt));
+  }
+  if(stage==="nest"&&eggTimer&&now>=eggTimer){
+    stage="meadow";chicks=[0,1,2].map((_,i)=>({x:365+i*34,y:390,away:0}));
+    say("Die Küken sind geschlüpft! Bleib in ihrer Nähe.");refresh();
+  }
+  if(stage==="meadow"){
+    for(const ch of chicks){
+      const dx=hen.x-ch.x,dy=hen.y-ch.y,d=Math.hypot(dx,dy);
+      if(d>50){ch.x+=dx/d*85*dt;ch.y+=dy/d*85*dt}
+      if(d>185)ch.away+=dt;else ch.away=0;
+      if(ch.away>5){stage="lost";endGame("Ein Küken ist weggelaufen!");break}
+    }
+  }
+  if(stage==="shop"){
+    const near=goods.find(g=>!g.bought&&Math.hypot(hen.x-g.x,hen.y-g.y)<75);
+    if(near)say("Du bist bei "+near.name+". Drücke Einkaufen!");
+    else if(goods.every(g=>g.bought))say("Alles eingekauft! Gehe mit dem Knopf zur Küche.");
+    else say("Laufe zu den Waren und drücke in ihrer Nähe auf Einkaufen.");
+  }
+  if(stage==="kitchen"&&ovenTimer&&now>=ovenTimer){
+    ovenTimer=0;ovenReady=true;say("Fertig! Die Nuggets sind goldbraun.");refresh();
+  }
+  draw();requestAnimationFrame(loop);
+}
+document.querySelector("#start").addEventListener("click",startGame);
+window.addEventListener("keydown",e=>{
+  const k=e.key.toLowerCase();
+  if(["w","a","s","d"].includes(k)){e.preventDefault();keys[k]=true}
+});
+window.addEventListener("keyup",e=>{keys[e.key.toLowerCase()]=false});
+refresh();requestAnimationFrame(loop);
+</script>
+</body>
+</html>

@@ -1,0 +1,171 @@
+<!-- EM Spiel – Erstellt mit KI-Unterstützung -->
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EM Spiel</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: grid; place-items: center;
+    background: #102b45; color: white; font-family: Arial, sans-serif;
+  }
+  main { width: min(96vw, 680px); text-align: center; }
+  h1 { margin: 8px 0; color: #ffe36e; }
+  #stage { position: relative; }
+  canvas {
+    width: 100%; height: auto; display: block; border: 4px solid white;
+    border-radius: 12px; background: #d99a56;
+  }
+  #panel {
+    position: absolute; inset: 0; display: grid; place-content: center;
+    gap: 12px; padding: 20px; border-radius: 9px;
+    background: #102b45ef; text-align: center;
+  }
+  #panel p { margin: 0; line-height: 1.5; }
+  button {
+    justify-self: center; padding: 12px 22px; border: 0; border-radius: 10px;
+    background: #ffe36e; color: #102b45; font-size: 18px; font-weight: bold;
+    cursor: pointer;
+  }
+  button:hover { background: #fff0a7; }
+  .hint { margin: 8px; color: #e8f2ff; }
+</style>
+</head>
+<body>
+<main>
+  <h1>🤾 EM Spiel 🤾</h1>
+  <div id="stage">
+    <canvas id="game" width="640" height="420" aria-label="Handballspiel"></canvas>
+    <div id="panel">
+      <h2 id="title">EM Spiel</h2>
+      <p id="message">Du spielst als Nikolaus gegen Frankreich.<br>
+      Links/rechts zielen, mit ↑ werfen.<br>
+      Schaff 10 Tore vor Frankreich!</p>
+      <button id="start">Spiel starten</button>
+    </div>
+  </div>
+  <p class="hint">← → Zielen &nbsp; • &nbsp; ↑ Werfen</p>
+</main>
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const panel = document.getElementById("panel");
+const title = document.getElementById("title");
+const message = document.getElementById("message");
+const startButton = document.getElementById("start");
+
+let playerGoals = 0, franceGoals = 0, playing = false;
+let playerX = 320, elapsed = 0, nextFranceGoal = 4.2;
+let cooldown = 0, shot = null, lastTime = 0;
+
+function drawPlayer(x, y, color, label) {
+  ctx.fillStyle = "#f3c89e";
+  ctx.beginPath(); ctx.arc(x, y - 23, 11, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = color;
+  ctx.fillRect(x - 13, y - 12, 26, 29);
+  ctx.fillStyle = "white"; ctx.font = "bold 11px Arial";
+  ctx.textAlign = "center"; ctx.fillText(label, x, y + 7);
+}
+
+function draw() {
+  ctx.clearRect(0, 0, 640, 420);
+  ctx.fillStyle = "#d99a56"; ctx.fillRect(0, 0, 640, 420);
+
+  ctx.strokeStyle = "#fff5dc"; ctx.lineWidth = 3;
+  ctx.strokeRect(18, 18, 604, 384);
+  ctx.beginPath(); ctx.arc(320, 210, 55, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(320, 95, 105, 0, Math.PI); ctx.stroke();
+  ctx.fillStyle = "#244b77"; ctx.fillRect(252, 25, 136, 12);
+  ctx.strokeStyle = "white"; ctx.strokeRect(252, 25, 136, 46);
+
+  const keeperX = 320 + Math.sin(elapsed * 1.7) * 160;
+  drawPlayer(keeperX, 76, "#3158a0", "FRA");
+  drawPlayer(playerX, 355, "#d33b55", "N");
+
+  if (shot) {
+    const p = Math.min(1, shot.progress / 0.65);
+    const x = shot.x;
+    const y = 335 - p * 250;
+    ctx.fillStyle = "#fff"; ctx.beginPath();
+    ctx.arc(x, y, 10, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#222"; ctx.lineWidth = 2; ctx.stroke();
+  }
+
+  ctx.fillStyle = "#102b45"; ctx.font = "bold 22px Arial";
+  ctx.textAlign = "left";
+  ctx.fillText("Nikolaus: " + playerGoals, 28, 395);
+  ctx.textAlign = "right";
+  ctx.fillText("Frankreich: " + franceGoals, 612, 395);
+}
+
+function finish(won) {
+  playing = false;
+  title.textContent = won ? "Gewonnen! 🏆" : "Frankreich gewinnt!";
+  message.innerHTML = won
+    ? "Stark gespielt! Du hast 10 Tore erzielt."
+    : "Frankreich hat 10 Tore erzielt. Versuch es noch einmal!";
+  startButton.textContent = "Nochmal spielen";
+  panel.style.display = "grid";
+}
+
+function startGame() {
+  playerGoals = 0; franceGoals = 0; playerX = 320;
+  elapsed = 0; nextFranceGoal = 4.2; cooldown = 0; shot = null;
+  playing = true; lastTime = performance.now();
+  panel.style.display = "none";
+  requestAnimationFrame(loop);
+}
+
+function shoot() {
+  if (playing && !shot && cooldown <= 0) {
+    shot = { x: playerX, progress: 0 };
+    cooldown = 0.75;
+  }
+}
+
+function loop(now) {
+  if (!playing) return;
+  const dt = Math.min((now - lastTime) / 1000, 0.04);
+  lastTime = now; elapsed += dt; cooldown -= dt;
+
+  if (elapsed >= nextFranceGoal) {
+    franceGoals++;
+    nextFranceGoal += 4.2;
+    if (franceGoals >= 10) { draw(); finish(false); return; }
+  }
+
+  if (shot) {
+    shot.progress += dt;
+    if (shot.progress >= 0.65) {
+      const keeperX = 320 + Math.sin(elapsed * 1.7) * 160;
+      if (Math.abs(shot.x - keeperX) > 62) {
+        playerGoals++;
+        if (playerGoals >= 10) {
+          shot = null; draw(); finish(true); return;
+        }
+      }
+      shot = null;
+    }
+  }
+
+  draw();
+  requestAnimationFrame(loop);
+}
+
+document.addEventListener("keydown", event => {
+  if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
+    event.preventDefault();
+  }
+  if (!playing) return;
+  if (event.key === "ArrowLeft") playerX = Math.max(45, playerX - 18);
+  if (event.key === "ArrowRight") playerX = Math.min(595, playerX + 18);
+  if (event.key === "ArrowUp") shoot();
+});
+
+startButton.addEventListener("click", startGame);
+draw();
+</script>
+</body>
+</html>

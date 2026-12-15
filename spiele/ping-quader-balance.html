@@ -1,0 +1,169 @@
+<!-- Ping – Quader-Balance | Erstellt mit KI-Unterstützung -->
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ping – Quader-Balance</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: grid; place-items: center;
+    background: #10152c; color: #f5f7ff;
+    font-family: system-ui, sans-serif;
+  }
+  main { width: min(94vw, 760px); text-align: center; }
+  h1 { margin: 0 0 8px; color: #77f5d0; }
+  p { margin: 8px 0 16px; }
+  #board {
+    position: relative; width: 100%; aspect-ratio: 760 / 460;
+    overflow: hidden; border: 2px solid #39466c; border-radius: 18px;
+    background: #171f3e; box-shadow: 0 12px 40px #0006;
+  }
+  canvas { display: block; width: 100%; height: 100%; }
+  #score {
+    position: absolute; top: 14px; left: 0; right: 0;
+    font-size: 22px; font-weight: 700; pointer-events: none;
+  }
+  #panel {
+    position: absolute; inset: 0; display: grid; place-items: center;
+    padding: 24px; background: #10152cdd;
+  }
+  #panel[hidden] { display: none; }
+  .card {
+    max-width: 430px; padding: 24px; border: 1px solid #52628c;
+    border-radius: 18px; background: #20294b;
+  }
+  .card h2 { margin: 0 0 8px; color: #77f5d0; }
+  button {
+    margin-top: 12px; padding: 12px 24px; border: 0; border-radius: 12px;
+    background: #77f5d0; color: #10152c; font-size: 17px;
+    font-weight: 700; cursor: pointer;
+  }
+  button:hover { background: #a4ffe5; }
+  .small { color: #c4cbe0; font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Ping – Quader-Balance</h1>
+  <p>Bewege die Maus im Spielfeld. Halte den Ball zwischen Quader und Wand!</p>
+  <div id="board">
+    <canvas id="game" width="760" height="460"></canvas>
+    <div id="score">Punkte: 0 · Bestwert: 0</div>
+    <div id="panel">
+      <div class="card">
+        <h2 id="title">Bereit für Ping?</h2>
+        <p id="message">Fange den Ball mit deinem Quader ab. Jeder Rückschlag gibt einen Punkt. Fällt der Ball vorbei, ist die Runde vorbei!</p>
+        <p class="small">Den Quader steuerst du mit der Maus.</p>
+        <button id="start">Start</button>
+      </div>
+    </div>
+  </div>
+</main>
+<script>
+(() => {
+  const canvas = document.getElementById("game");
+  const ctx = canvas.getContext("2d");
+  const panel = document.getElementById("panel");
+  const scoreText = document.getElementById("score");
+  const title = document.getElementById("title");
+  const message = document.getElementById("message");
+  const startButton = document.getElementById("start");
+
+  const W = canvas.width, H = canvas.height;
+  const paddle = { x: 48, y: H / 2 - 48, w: 20, h: 96 };
+  const ball = { x: 90, y: H / 2, r: 11, vx: 4.5, vy: 2.4 };
+  let score = 0, best = 0, playing = false, frame;
+
+  try { best = Number(localStorage.getItem("pingBest")) || 0; } catch {}
+  function showScore() {
+    scoreText.textContent = `Punkte: ${score} · Bestwert: ${best}`;
+  }
+  function resetBall() {
+    paddle.y = H / 2 - paddle.h / 2;
+    ball.x = 90; ball.y = H / 2; ball.vx = 4.5; ball.vy = 2.4;
+  }
+  function movePaddle(event) {
+    const rect = canvas.getBoundingClientRect();
+    const y = (event.clientY - rect.top) * H / rect.height;
+    paddle.y = Math.max(0, Math.min(H - paddle.h, y - paddle.h / 2));
+  }
+  canvas.addEventListener("mousemove", movePaddle);
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = "#171f3e";
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.setLineDash([9, 13]);
+    ctx.strokeStyle = "#354267";
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(W - 35, 0); ctx.lineTo(W - 35, H); ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = "#77f5d0";
+    ctx.shadowColor = "#77f5d0";
+    ctx.shadowBlur = 16;
+    ctx.fillRect(paddle.x, paddle.y, paddle.w, paddle.h);
+    ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+
+  function endGame() {
+    playing = false;
+    cancelAnimationFrame(frame);
+    if (score > best) {
+      best = score;
+      try { localStorage.setItem("pingBest", String(best)); } catch {}
+    }
+    showScore();
+    title.textContent = "Runde vorbei!";
+    message.textContent = `Du hast ${score} Rückschläge geschafft. Versuch es noch einmal!`;
+    startButton.textContent = "Nochmal spielen";
+    panel.hidden = false;
+    draw();
+  }
+
+  function tick() {
+    if (!playing) return;
+    ball.x += ball.vx; ball.y += ball.vy;
+    if (ball.y - ball.r < 0 || ball.y + ball.r > H) ball.vy *= -1;
+
+    if (ball.vx > 0 && ball.x + ball.r >= W - 35) {
+      ball.x = W - 35 - ball.r;
+      ball.vx *= -1;
+    }
+    if (ball.vx < 0 && ball.x - ball.r <= paddle.x + paddle.w &&
+        ball.x + ball.r >= paddle.x &&
+        ball.y + ball.r >= paddle.y && ball.y - ball.r <= paddle.y + paddle.h) {
+      ball.x = paddle.x + paddle.w + ball.r;
+      ball.vx = Math.min(8, Math.abs(ball.vx) + 0.12);
+      const hit = (ball.y - (paddle.y + paddle.h / 2)) / (paddle.h / 2);
+      ball.vy = hit * 5;
+      score++;
+      showScore();
+    }
+    if (ball.x + ball.r < paddle.x) { endGame(); return; }
+
+    draw();
+    frame = requestAnimationFrame(tick);
+  }
+
+  startButton.addEventListener("click", () => {
+    score = 0;
+    resetBall();
+    showScore();
+    panel.hidden = true;
+    playing = true;
+    cancelAnimationFrame(frame);
+    draw();
+    frame = requestAnimationFrame(tick);
+  });
+
+  showScore();
+  draw();
+})();
+</script>
+</body>
+</html>

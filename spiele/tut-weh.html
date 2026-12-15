@@ -1,0 +1,351 @@
+<!-- Tut weh – Erstellt mit KI-Unterstützung -->
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tut weh</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: grid; place-items: center;
+    background: #172536; color: white; font-family: Arial, sans-serif;
+  }
+  #rahmen { width: min(96vw, 800px); }
+  #anzeige {
+    display: flex; justify-content: space-between; gap: 10px;
+    padding: 10px 14px; background: #263b50; border-radius: 12px 12px 0 0;
+    font-weight: bold;
+  }
+  canvas {
+    display: block; width: 100%; height: auto; background: #d7ebd2;
+    border: 3px solid #263b50; cursor: crosshair; touch-action: none;
+  }
+  #bildschirm {
+    position: fixed; inset: 0; display: grid; place-items: center;
+    padding: 20px; background: #101b2acc;
+  }
+  #karte {
+    max-width: 480px; padding: 25px; text-align: center;
+    background: #263b50; border: 3px solid #91d7bf; border-radius: 18px;
+    box-shadow: 0 12px 40px #0008;
+  }
+  h1 { margin: 0 0 12px; color: #a9f0d4; }
+  p { line-height: 1.5; }
+  button {
+    padding: 12px 24px; border: 0; border-radius: 10px;
+    background: #a9f0d4; color: #172536; font-size: 17px;
+    font-weight: bold; cursor: pointer;
+  }
+  button:hover { background: white; }
+</style>
+</head>
+<body>
+<div id="rahmen">
+  <div id="anzeige">
+    <span id="punkte">Papp-Puppen: 0 / 5</span>
+    <span>Leertaste: springen</span>
+  </div>
+  <canvas id="spiel" width="800" height="500"></canvas>
+</div>
+
+<div id="bildschirm">
+  <div id="karte">
+    <h1 id="titel">Tut weh</h1>
+    <p id="text">Triff alle fünf Papp-Puppen mit weichen Schaumstoffbällen und weich ihren Bällen aus!</p>
+    <p><b>W</b> laufen · <b>Maus</b> drehen · <b>Linksklick</b> werfen<br>
+    <b>Rechtsklick halten</b> zielen · <b>Leertaste</b> springen</p>
+    <button id="knopf">Start</button>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById("spiel");
+const ctx = canvas.getContext("2d");
+const panel = document.getElementById("bildschirm");
+const title = document.getElementById("titel");
+const text = document.getElementById("text");
+const button = document.getElementById("knopf");
+const scoreLabel = document.getElementById("punkte");
+
+let player, puppets, balls, puffs, keys = {};
+let running = false, aiming = false;
+let mouse = {x: 600, y: 250};
+let score = 0, last = 0, jump = 0, throwTimer = 1;
+
+function newGame() {
+  player = {x: 400, y: 250, angle: 0};
+  puppets = [];
+  balls = [];
+  puffs = [];
+  score = 0;
+  jump = 0;
+  throwTimer = 1;
+
+  for (let i = 0; i < 5; i++) {
+    const a = i * Math.PI * 2 / 5;
+    puppets.push({
+      x: 400 + Math.cos(a) * 250,
+      y: 250 + Math.sin(a) * 175,
+      wobble: Math.random() * 6
+    });
+  }
+
+  updateScore();
+  button.textContent = "Start";
+  running = true;
+  panel.style.display = "none";
+}
+
+function updateScore() {
+  scoreLabel.textContent = `Papp-Puppen: ${score} / 5`;
+}
+
+function finish(won) {
+  if (!running) return;
+  running = false;
+  title.textContent = won ? "Geschafft!" : "Erwischt!";
+  text.textContent = won
+    ? "Du hast alle Papp-Puppen getroffen!"
+    : "Ein weicher Ball hat dich erwischt. Versuch es nochmal!";
+  button.textContent = "Nochmal spielen";
+  panel.style.display = "grid";
+}
+
+function position(e) {
+  const r = canvas.getBoundingClientRect();
+  mouse.x = (e.clientX - r.left) * canvas.width / r.width;
+  mouse.y = (e.clientY - r.top) * canvas.height / r.height;
+}
+
+canvas.addEventListener("mousemove", e => {
+  position(e);
+  player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
+});
+
+canvas.addEventListener("contextmenu", e => e.preventDefault());
+
+canvas.addEventListener("mousedown", e => {
+  position(e);
+  player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
+  if (e.button === 2) aiming = true;
+
+  if (e.button === 0 && running) {
+    const a = player.angle;
+    balls.push({
+      x: player.x + Math.cos(a) * 22,
+      y: player.y + Math.sin(a) * 22,
+      vx: Math.cos(a) * 430,
+      vy: Math.sin(a) * 430,
+      friendly: true
+    });
+  }
+});
+
+window.addEventListener("mouseup", e => {
+  if (e.button === 2) aiming = false;
+});
+
+window.addEventListener("keydown", e => {
+  if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key)) {
+    e.preventDefault();
+  }
+  keys[e.key.toLowerCase()] = true;
+  if (e.code === "Space" && running && jump <= 0) jump = 0.55;
+});
+
+window.addEventListener("keyup", e => {
+  keys[e.key.toLowerCase()] = false;
+});
+
+button.addEventListener("click", newGame);
+
+function drawPuppet(p) {
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.rotate(Math.sin(p.wobble) * 0.08);
+
+  ctx.fillStyle = "#a76c42";
+  ctx.fillRect(-15, -20, 30, 40);
+
+  ctx.fillStyle = "#f0c99a";
+  ctx.beginPath();
+  ctx.arc(0, -29, 11, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = "#805535";
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(-14, -12); ctx.lineTo(-24, 2);
+  ctx.moveTo(14, -12); ctx.lineTo(24, 2);
+  ctx.moveTo(-8, 20); ctx.lineTo(-12, 31);
+  ctx.moveTo(8, 20); ctx.lineTo(12, 31);
+  ctx.stroke();
+
+  ctx.fillStyle = "#ffeb78";
+  ctx.beginPath();
+  ctx.arc(0, 0, 8, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = "#df765d";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(0, 0, 4, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function draw() {
+  ctx.clearRect(0, 0, 800, 500);
+  ctx.fillStyle = "#d7ebd2";
+  ctx.fillRect(0, 0, 800, 500);
+
+  ctx.strokeStyle = "#c2dbbc";
+  ctx.lineWidth = 1;
+  for (let x = 0; x < 800; x += 40) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 500); ctx.stroke();
+  }
+  for (let y = 0; y < 500; y += 40) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(800, y); ctx.stroke();
+  }
+
+  puppets.forEach(drawPuppet);
+
+  balls.forEach(b => {
+    ctx.fillStyle = b.friendly ? "#55c9f0" : "#f28c68";
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#ffffffaa";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  });
+
+  puffs.forEach(p => {
+    ctx.globalAlpha = Math.max(0, p.life / 0.25);
+    ctx.fillStyle = "#fff4a8";
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  });
+
+  const hop = jump > 0 ? 10 : 0;
+  ctx.fillStyle = "#65866f88";
+  ctx.beginPath();
+  ctx.ellipse(player.x, player.y + 10, 14, 8, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (aiming) {
+    ctx.strokeStyle = "#ffffffaa";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 7]);
+    ctx.beginPath();
+    ctx.moveTo(player.x, player.y - hop);
+    ctx.lineTo(mouse.x, mouse.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  ctx.save();
+  ctx.translate(player.x, player.y - hop);
+  ctx.rotate(player.angle);
+  ctx.fillStyle = jump > 0 ? "#5dd5bd" : "#2876a5";
+  ctx.beginPath();
+  ctx.arc(0, 0, 14, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#f5fcff";
+  ctx.fillRect(4, -4, 18, 8);
+  ctx.restore();
+
+  if (aiming) {
+    ctx.strokeStyle = "#f5fcff";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(mouse.x, mouse.y, 12, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+}
+
+function update(dt) {
+  if (!running) return;
+
+  if (jump > 0) jump -= dt;
+
+  if (keys.w) {
+    player.x += Math.cos(player.angle) * 180 * dt;
+    player.y += Math.sin(player.angle) * 180 * dt;
+  }
+
+  player.x = Math.max(18, Math.min(782, player.x));
+  player.y = Math.max(18, Math.min(482, player.y));
+
+  throwTimer -= dt;
+  if (throwTimer <= 0 && puppets.length) {
+    puppets.forEach(p => {
+      const a = Math.atan2(player.y - p.y, player.x - p.x);
+      balls.push({
+        x: p.x, y: p.y,
+        vx: Math.cos(a) * 105,
+        vy: Math.sin(a) * 105,
+        friendly: false
+      });
+    });
+    throwTimer = 2.5;
+  }
+
+  puppets.forEach(p => {
+    p.wobble += dt * 4;
+    const a = Math.atan2(player.y - p.y, player.x - p.x);
+    p.x += Math.cos(a) * 15 * dt;
+    p.y += Math.sin(a) * 15 * dt;
+
+    if (Math.hypot(player.x - p.x, player.y - p.y) < 25 && jump <= 0) {
+      finish(false);
+    }
+  });
+
+  balls.forEach(b => {
+    b.x += b.vx * dt;
+    b.y += b.vy * dt;
+  });
+
+  for (let i = balls.length - 1; i >= 0; i--) {
+    const b = balls[i];
+
+    if (b.friendly) {
+      const hit = puppets.findIndex(p => Math.hypot(p.x - b.x, p.y - b.y) < 22);
+      if (hit >= 0) {
+        const p = puppets.splice(hit, 1)[0];
+        puffs.push({x: p.x, y: p.y, life: 0.25});
+        balls.splice(i, 1);
+        score++;
+        updateScore();
+        if (puppets.length === 0) finish(true);
+        continue;
+      }
+    } else if (Math.hypot(player.x - b.x, player.y - b.y) < 19 && jump <= 0) {
+      finish(false);
+    }
+
+    if (b.x < -20 || b.x > 820 || b.y < -20 || b.y > 520) {
+      balls.splice(i, 1);
+    }
+  }
+
+  puffs.forEach(p => p.life -= dt);
+  puffs = puffs.filter(p => p.life > 0);
+}
+
+function frame(now) {
+  const dt = Math.min((now - last) / 1000 || 0, 0.04);
+  last = now;
+  update(dt);
+  draw();
+  requestAnimationFrame(frame);
+}
+
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

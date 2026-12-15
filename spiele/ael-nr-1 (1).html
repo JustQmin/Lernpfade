@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<!-- AEL NR.1 — Erstellt mit KI-Unterstützung -->
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AEL NR.1</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#17191b;color:#fff;font:15px Arial,sans-serif;display:grid;place-items:center;min-height:100vh}
+#game{position:relative;width:min(960px,100vw)}canvas{display:block;width:100%;border:1px solid #d4c5a5;background:#777}
+#hud{position:absolute;inset:0 0 auto;padding:10px 14px;background:#141719d9;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+#status{font-weight:bold}button{border:1px solid #c7b58e;border-radius:5px;background:#343a3a;color:white;padding:8px 12px;font-weight:bold;cursor:pointer}
+button:hover{background:#515a56}#cover{position:absolute;inset:0;display:grid;place-items:center;background:#101518e8;text-align:center;padding:22px}
+.card{max-width:570px;background:#222827;border:1px solid #a79672;border-radius:10px;padding:24px;box-shadow:0 12px 40px #0008}
+h1{color:#dec48d;margin:0 0 12px}p{line-height:1.5}.gold{color:#dec48d}
+</style>
+</head>
+<body>
+<div id="game">
+<canvas id="c" width="960" height="570"></canvas>
+<div id="hud"><span id="status">AEL NR.1 · Luna</span><span id="stats"></span><button id="boomerang">Bumerang: verstaut</button></div>
+<div id="cover"><div class="card">
+<h1 id="title">AEL NR.1</h1>
+<p id="intro">Du bist Luna, eine Spionin in Paris. Erkunde die Stadt, finde Hinweise am Eiffelturm und im Louvre und übergib Diebe der Polizei. Bau deine Villa aus und passe auf dich auf.</p>
+<p id="help">Pfeile: laufen und umsehen · Maus ziehen: umsehen · Enter: springen · B: Bumerang ausrüsten · Klick: handeln oder werfen</p>
+<button id="start">Start</button>
+</div></div>
+</div>
+<script>
+const c=document.querySelector("#c"),g=c.getContext("2d"),cover=document.querySelector("#cover");
+const places=[
+ {name:"Deine Villa",x:4,z:12,type:"villa",job:"villa"},
+ {name:"Eiffelturm",x:0,z:34,type:"tower",job:"eiffel"},
+ {name:"Louvre",x:-7,z:57,type:"museum",job:"louvre"},
+ {name:"Polizeiwache",x:2,z:82,type:"police",job:"police"}
+];
+let keys={},started=false,x=0,z=0,yaw=0,score=0,money=45,hearts=3,notice=0,msg="",time=0;
+let equipped=false,throwTime=0,stun=0,jump=0,walking=0;
+let tasks={},thief={x:-5,z:60,caught:false},people=[];
+function reset(){
+ x=0;z=0;yaw=0;score=0;money=45;hearts=3;notice=0;time=0;
+ equipped=false;throwTime=0;stun=0;jump=0;walking=0;
+ tasks={eiffel:false,louvre:false,villa:false,arrest:false};
+ thief={x:-5,z:60,caught:false};
+ people=Array.from({length:9},(_,i)=>({x:(i%2?1:-1)*(5+(i%3)*2),z:18+i*7,dir:i%2?1:-1,speed:1.1+(i%3)*.25}));
+ started=true;cover.style.display="none";say("Erkunde Paris und suche nach Hinweisen.");hud();
+}
+document.querySelector("#start").onclick=reset;
+document.querySelector("#boomerang").onclick=toggle;
+addEventListener("keydown",e=>{
+ if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Enter"," "].includes(e.key))e.preventDefault();
+ keys[e.key]=true;
+ if((e.key==="b"||e.key==="B")&&!e.repeat)toggle();
+});
+addEventListener("keyup",e=>keys[e.key]=false);
+let prevMouse=0;
+c.addEventListener("mousemove",e=>{if(started&&e.buttons===1&&prevMouse)yaw+=(e.clientX-prevMouse)*.006;prevMouse=e.clientX});
+c.addEventListener("mouseleave",()=>prevMouse=0);
+function toggle(){if(!started)return;equipped=!equipped;document.querySelector("#boomerang").textContent="Bumerang: "+(equipped?"ausgerüstet":"verstaut");say(equipped?"Bumerang bereit. Klick, um ihn zu werfen.":"Bumerang verstaut.");}
+function say(t){msg=t;notice=3.2}
+function hud(){document.querySelector("#stats").textContent=`Punkte ${score}  ·  Geld ${money} €  ·  Herzen ${"♥".repeat(hearts)}`}
+function dist(a,b){return Math.hypot(a.x-b.x,a.z-b.z)}
+function finish(win){
+ started=false;cover.style.display="grid";
+ document.querySelector("#title").textContent=win?"Auftrag geschafft!":"Abenteuer vorbei";
+ document.querySelector("#intro").textContent=win?`Paris ist sicher! Du hast ${score} Punkte gesammelt.`:"Luna muss sich ausruhen. Versuch es noch einmal!";
+ document.querySelector("#help").textContent="Starte erneut, wenn du noch einmal durch Paris streifen möchtest.";
+ document.querySelector("#start").textContent="Nochmal spielen";
+}
+function completed(){if(tasks.eiffel&&tasks.louvre&&tasks.arrest&&tasks.villa)finish(true)}
+function interact(){
+ if(!started)return;
+ if(equipped){throwBoomerang();return}
+ let here={x,z},near=null,d=1e9;
+ for(const p of places){let n=dist(here,p);if(n<d){d=n;near=p}}
+ let td=dist(here,thief);
+ if(td<5&&!thief.caught&&stun>0){
+   thief.caught=true;score+=20;say("Der Dieb ist gestoppt! Bring ihn zur Polizeiwache.");hud();return;
+ }
+ if(near&&d<7){
+  if(near.job==="eiffel"&&!tasks.eiffel){tasks.eiffel=true;score+=10;money+=10;say("Hinweis am Eiffelturm gefunden. Ein Dieb wurde beim Louvre gesehen.");}
+  else if(near.job==="louvre"&&!tasks.louvre){tasks.louvre=true;score+=10;say("Du findest eine frische Spur. Der Dieb ist in der Nähe.");}
+  else if(near.job==="villa"&&!tasks.villa){
+   if(money>=20){money-=20;tasks.villa=true;score+=10;say("Deine Villa ist ausgebaut – mit Pool und neuer Ausrüstung!");}
+   else say("Für den Ausbau brauchst du 20 €.");
+  }else if(near.job==="police"&&thief.caught&&!tasks.arrest){
+   tasks.arrest=true;thief.caught=false;score+=30;money+=25;say("Der Dieb ist bei der Polizei. Auftrag geschafft!");
+  }else say("Hier gibt es gerade nichts zu erledigen.");
+  hud();completed();return;
+ }
+ if(td<7&&!thief.caught)say("Der Dieb ist nah! Rüste den Bumerang aus und wirf ihn.");
+ else say("Geh näher an einen Ort oder an den Dieb heran.");
+}
+function throwBoomerang(){
+ if(!equipped){say("Rüste erst den Bumerang aus.");return}
+ let td=dist({x,z},thief);
+ if(td<24&&!thief.caught){
+  stun=2.5;throwTime=.55;say("Der Bumerang lenkt den Dieb ab! Geh hin und klick, um ihn zu stoppen.");
+ }else{throwTime=.5;say("Der Bumerang fliegt durch die Luft. Der Dieb ist noch zu weit weg.");}
+}
+c.addEventListener("click",interact);
+function project(px,pz){
+ let dx=px-x,dz=pz-z,co=Math.cos(yaw),si=Math.sin(yaw);
+ let side=dx*co-dz*si,depth=dx*si+dz*co;
+ if(depth<1)return null;
+ return {sx:480+side*400/depth,sy:290+105/depth,s:270/depth,depth};
+}
+function windowDraw(x,y,w,h){
+ let gr=g.createLinearGradient(x,y,x+w,y+h);gr.addColorStop(0,"#82908c");gr.addColorStop(.5,"#435357");gr.addColorStop(1,"#25353a");
+ g.fillStyle=gr;g.fillRect(x,y,w,h);g.fillStyle="#d4c3a2";g.fillRect(x-2,y-2,w+4,3);g.fillRect(x-2,y+h*.48,w+4,3);g.fillRect(x+w*.47,y,w*.06,h);
+}
+function building(p){
+ let q=project(p.x,p.z);if(!q||q.sx<-180||q.sx>1140)return;
+ let s=q.s,base=q.sy;g.save();g.translate(q.sx,base);
+ if(p.type==="tower"){
+  let gr=g.createLinearGradient(-s,0,s,0);gr.addColorStop(0,"#594e3e");gr.addColorStop(.5,"#c0a477");gr.addColorStop(1,"#51483b");
+  g.strokeStyle=gr;g.lineWidth=Math.max(2,s*.065);
+  g.beginPath();g.moveTo(0,-s*3.4);g.lineTo(-s*.85,0);g.moveTo(0,-s*3.4);g.lineTo(s*.85,0);
+  for(let i=1;i<8;i++){let yy=-s*(i*.39);g.moveTo(-s*.85*(1-i/9),yy);g.lineTo(s*.85*(1-i/9),yy)}
+  g.moveTo(-s*.53,-s*.9);g.lineTo(s*.53,-s*.9);g.moveTo(-s*.38,-s*1.7);g.lineTo(s*.38,-s*1.7);g.stroke();
+ }else{
+  let w=s*(p.type==="villa"?2.45:3.25),h=s*(p.type==="villa"?1.7:2.45);
+  let color=p.type==="police"?"#838c89":p.type==="villa"?"#c7b18e":"#baaa91";
+  let gr=g.createLinearGradient(-w/2,-h,w/2,0);gr.addColorStop(0,color);gr.addColorStop(.5,"#e1d2b6");gr.addColorStop(1,"#948571");
+  g.fillStyle="#14141455";g.fillRect(-w/2+5,4,w,h);g.fillStyle=gr;g.fillRect(-w/2,-h,w,h);
+  g.fillStyle="#66584a";g.fillRect(-w*.56,-h-7,w*1.12,Math.max(4,s*.09));
+  for(let row=0;row<3;row++)for(let col=0;col<5;col++){
+   let wx=-w*.4+col*w*.195,wy=-h*.83+row*h*.26;windowDraw(wx,wy,w*.11,h*.15);
+   g.fillStyle="#75644f";g.fillRect(wx-w*.025,wy,w*.12,h*.035);g.fillRect(wx-w*.025,wy+h*.15,w*.16,Math.max(2,s*.025));
+  }
+  g.fillStyle="#51473c";g.fillRect(-w*.09,-h*.35,w*.18,h*.35);
+  if(p.type==="villa"){g.fillStyle="#477e82";g.fillRect(w*.61,-s*.16,w*.58,s*.16);g.fillStyle="#dfd3bd";g.fillRect(w*.58,-s*.2,w*.64,s*.04)}
+ }
+ if(q.depth<20){g.fillStyle="#fff4dc";g.font=`bold ${Math.max(11,Math.min(17,s*.25))}px Arial`;g.textAlign="center";g.fillText(p.name,0,22)}
+ g.restore();
+}
+function drawPerson(px,pz,kind){
+ let q=project(px,pz);if(!q||q.sx<0||q.sx>960)return;
+ let s=Math.max(4,Math.min(27,q.s*.23));
+ g.fillStyle="#16161666";g.beginPath();g.ellipse(q.sx,q.sy,s*.6,s*.18,0,0,7);g.fill();
+ g.fillStyle=kind==="thief"?"#292c31":kind==="person"?"#6c5144":"#202830";
+ g.beginPath();g.arc(q.sx,q.sy-s*2,s*.38,0,7);g.fill();
+ g.fillRect(q.sx-s*.4,q.sy-s*1.7,s*.8,s*1.35);
+ g.strokeStyle="#25272a";g.lineWidth=Math.max(2,s*.2);
+ g.beginPath();g.moveTo(q.sx-s*.17,q.sy-s*.4);g.lineTo(q.sx-s*.22,q.sy);g.moveTo(q.sx+s*.17,q.sy-s*.4);g.lineTo(q.sx+s*.22,q.sy);g.stroke();
+ if(kind==="thief"&&stun>0){g.fillStyle="#f0d28b";g.font="bold 18px Arial";g.fillText("!",q.sx,q.sy-s*2.5)}
+}
+function scene(){
+ let phase=(time%100)/100,night=phase>.68||phase<.13;
+ let sky=g.createLinearGradient(0,0,0,320);
+ sky.addColorStop(0,night?"#27394a":"#718897");sky.addColorStop(.55,night?"#65717a":"#c2c2b3");sky.addColorStop(1,night?"#aaa393":"#e4d5b9");
+ g.fillStyle=sky;g.fillRect(0,0,960,570);
+ if(!night){g.fillStyle="#f1dfb17a";g.beginPath();g.arc(755,113,39,0,7);g.fill()}
+ g.fillStyle=night?"#777b7b":"#d3cdbf";g.fillRect(0,255,960,315);
+ let road=g.createLinearGradient(0,255,0,570);road.addColorStop(0,night?"#62625e":"#817c72");road.addColorStop(1,night?"#353a3b":"#514f4b");
+ g.fillStyle=road;g.beginPath();g.moveTo(330,255);g.lineTo(630,255);g.lineTo(960,570);g.lineTo(0,570);g.closePath();g.fill();
+ for(let i=0;i<15;i++){let yy=267+i*i*1.28;g.strokeStyle=i%2?"#d0c6b555":"#20232144";g.lineWidth=Math.max(1,i*.42);g.beginPath();g.moveTo(0,yy);g.lineTo(960,yy);g.stroke()}
+ for(let side of [-1,1])for(let i=0;i<6;i++){
+  let p=project(side*(8+i*2.8),13+i*14);if(!p||p.sx<-120||p.sx>1080)continue;
+  let w=p.s*1.9,h=p.s*2.5;
+  let wall=g.createLinearGradient(p.sx-w/2,p.sy-h,p.sx+w/2,p.sy);wall.addColorStop(0,"#d5c5a7");wall.addColorStop(.6,"#b09e82");wall.addColorStop(1,"#756b5c");
+  g.fillStyle=wall;g.fillRect(p.sx-w/2,p.sy-h,w,h);g.fillStyle="#6b5d4d";g.fillRect(p.sx-w*.56,p.sy-h-5,w*1.12,Math.max(3,p.s*.08));
+  for(let row=0;row<4;row++)for(let col=0;col<3;col++){
+   let wx=p.sx-w*.36+col*w*.32,wy=p.sy-h*.87+row*h*.23;windowDraw(wx,wy,w*.13,h*.14);
+  }
+ }
+ for(const p of places)building(p);
+ for(const n of people)drawPerson(n.x,n.z,"person");
+ if(!thief.caught)drawPerson(thief.x,thief.z,"thief");
+ // Luna's dark sleeves frame the first-person view
+ g.fillStyle="#171b1e";g.beginPath();g.moveTo(0,570);g.lineTo(55,470);g.lineTo(155,492);g.lineTo(230,570);g.fill();g.beginPath();g.moveTo(960,570);g.lineTo(905,470);g.lineTo(805,492);g.lineTo(730,570);g.fill();
+ if(throwTime>0){g.strokeStyle="#d7c18c";g.lineWidth=5;g.beginPath();g.ellipse(480,300,115+Math.sin(time*20)*14,55,0,0,7);g.stroke()}
+ let vignette=g.createRadialGradient(480,270,140,480,270,620);vignette.addColorStop(.5,"#080b1000");vignette.addColorStop(1,"#080b1080");g.fillStyle=vignette;g.fillRect(0,0,960,570);
+ g.fillStyle="#f2dfb1";g.beginPath();g.arc(480,285,3,0,7);g.fill();
+ if(notice>0){g.fillStyle="#15191be8";g.fillRect(185,508,590,42);g.fillStyle="#fff";g.font="15px Arial";g.textAlign="center";g.fillText(msg,480,535)}
+}
+function update(dt){
+ if(!started)return;time+=dt;
+ if(keys.ArrowLeft)yaw-=1.45*dt;if(keys.ArrowRight)yaw+=1.45*dt;
+ let move=(keys.ArrowUp?1:0)-(keys.ArrowDown?1:0);
+ if(move){let speed=keys.Shift?11:7;x+=Math.sin(yaw)*speed*move*dt;z+=Math.cos(yaw)*speed*move*dt;walking+=dt*9}
+ if(keys.Enter&&jump<=0){jump=.45;keys.Enter=false}
+ jump=Math.max(0,jump-dt);stun=Math.max(0,stun-dt);throwTime=Math.max(0,throwTime-dt);
+ for(const n of people){n.z+=n.speed*n.dir*dt;if(n.z<9||n.z>88)n.dir*=-1;n.x+=Math.sin(time*.6+n.z)*.35*dt}
+ if(!thief.caught&&tasks.eiffel){thief.x=-5+Math.sin(time*.4)*2;thief.z=60+Math.cos(time*.32)*3}
+ if(!thief.caught&&tasks.eiffel&&dist({x,z},thief)<2.2&&Math.floor(time*2)%5===0){
+  if(time%1<dt){hearts=Math.max(0,hearts-1);say("Der Dieb hat dich bemerkt! Halte mehr Abstand.");hud();if(!hearts)finish(false)}
+ }
+ if(notice>0)notice-=dt;
+}
+function draw(){
+ scene();
+ g.fillStyle="#141719e8";g.fillRect(0,0,960,45);
+ g.fillStyle="white";g.font="bold 16px Arial";g.textAlign="left";
+ g.fillText(`AEL NR.1 · Luna   Punkte: ${score}   Geld: ${money} €   Herzen: ${"♥".repeat(hearts)}`,15,28);
+ g.fillStyle="#ddd";g.font="13px Arial";g.textAlign="right";g.fillText(`Zeit in Paris: ${time%100<35?"Tag":time%100<68?"Abend":"Nacht"}${equipped?"  ·  Bumerang bereit":""}`,945,28);
+}
+let last=0;
+function frame(t){let dt=Math.min((t-last)/1000||0,.04);last=t;update(dt);draw();requestAnimationFrame(frame)}
+hud();requestAnimationFrame(frame);
+</script>
+</body>
+</html>

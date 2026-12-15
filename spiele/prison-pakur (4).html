@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prison Pakur</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: grid; place-items: center;
+    background: #101722; color: white; font-family: Arial, sans-serif;
+  }
+  .game { width: min(900px, 96vw); }
+  .hud { display: flex; justify-content: space-between; padding: 10px 4px; font-weight: bold; }
+  .screen { position: relative; }
+  canvas {
+    display: block; width: 100%; height: auto; background: #263246;
+    border: 3px solid #77869a; border-radius: 8px;
+  }
+  .cover {
+    position: absolute; inset: 0; display: grid; place-items: center;
+    background: #101722dd; text-align: center; padding: 20px;
+  }
+  .box { max-width: 520px; }
+  h1 { color: #ffd166; margin: 0 0 12px; font-size: clamp(28px, 6vw, 46px); }
+  p { line-height: 1.5; }
+  button {
+    border: 0; border-radius: 9px; padding: 13px 24px; cursor: pointer;
+    background: #ffd166; color: #17202c; font-size: 18px; font-weight: bold;
+  }
+  button:hover { background: #ffe09a; }
+  button:disabled { opacity: .7; cursor: default; }
+</style>
+</head>
+<body>
+<div class="game">
+  <div class="hud">
+    <span id="levelText">Level 1 von 10</span>
+    <span id="scoreText">Punkte: 0</span>
+    <span>← → laufen · ↑ springen</span>
+  </div>
+  <div class="screen">
+    <canvas id="game" width="900" height="500" aria-label="Prison Pakur"></canvas>
+    <div class="cover" id="cover">
+      <div class="box">
+        <h1 id="coverTitle">Prison Pakur</h1>
+        <p id="coverText">Entkomme über den Parkour! Weiche dem Polizisten aus und erreiche das Ende jedes Levels. Wenn du herunterfällst, startest du am Anfang des Levels.</p>
+        <button id="startButton">Start</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const cover = document.getElementById("cover");
+const coverTitle = document.getElementById("coverTitle");
+const coverText = document.getElementById("coverText");
+const startButton = document.getElementById("startButton");
+const levelText = document.getElementById("levelText");
+const scoreText = document.getElementById("scoreText");
+
+const starts = [0, 330, 610, 890, 1170, 1450, 1730];
+const widths = [260, 220, 230, 220, 230, 220, 300];
+const heights = [380, 325, 380, 310, 375, 320, 380];
+const levels = Array.from({ length: 10 }, (_, n) =>
+  starts.map((x, i) => [
+    x,
+    Math.max(155, widths[i] - n * 10),
+    heights[i] + (((n * (i + 2)) % 3) - 1) * 14
+  ])
+);
+
+let level = 0, player, policeX, cameraX = 0, running = false, score = 0;
+let countdownTimer;
+const keys = {};
+const worldEnd = 2150;
+const exitX = 1940;
+
+function resetLevel() {
+  player = { x: 55, y: 330, vy: 0, w: 27, h: 48, grounded: false };
+  policeX = 5;
+  cameraX = 0;
+}
+function updateHud() {
+  levelText.textContent = `Level ${level + 1} von 10`;
+  scoreText.textContent = `Punkte: ${score}`;
+}
+function showCover(title, text, button) {
+  coverTitle.textContent = title;
+  coverText.textContent = text;
+  startButton.textContent = button;
+  startButton.style.display = "inline-block";
+  startButton.disabled = false;
+  cover.style.display = "grid";
+}
+function beginGame() {
+  clearInterval(countdownTimer);
+  level = 0;
+  score = 0;
+  resetLevel();
+  updateHud();
+  running = false;
+  coverTitle.textContent = "Bereit?";
+  coverText.textContent = "3";
+  startButton.disabled = true;
+  startButton.style.display = "none";
+  let number = 3;
+  countdownTimer = setInterval(() => {
+    number--;
+    if (number > 0) {
+      coverText.textContent = String(number);
+    } else {
+      clearInterval(countdownTimer);
+      running = true;
+      cover.style.display = "none";
+    }
+  }, 1000);
+}
+startButton.addEventListener("click", beginGame);
+
+window.addEventListener("keydown", e => {
+  if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "].includes(e.key)) e.preventDefault();
+  keys[e.key] = true;
+});
+window.addEventListener("keyup", e => { keys[e.key] = false; });
+
+function finishLevel() {
+  if (level === 9) {
+    running = false;
+    showCover("Geschafft!", `Du bist aus allen zehn Leveln entkommen! Dein Punktestand: ${score}.`, "Nochmal spielen");
+  } else {
+    level++;
+    resetLevel();
+    updateHud();
+  }
+}
+function update() {
+  if (!running) return;
+
+  const oldBottom = player.y + player.h;
+  if (keys.ArrowLeft) player.x -= 3.6;
+  if (keys.ArrowRight) player.x += 3.6;
+  player.x = Math.max(0, player.x);
+
+  if (keys.ArrowUp && player.grounded) {
+    player.vy = -10.5;
+    player.grounded = false;
+  }
+  player.vy += 0.48;
+  player.y += player.vy;
+  player.grounded = false;
+
+  for (const [x, w, top] of levels[level]) {
+    if (player.x + player.w > x && player.x < x + w &&
+        oldBottom <= top && player.y + player.h >= top && player.vy >= 0) {
+      player.y = top - player.h;
+      player.vy = 0;
+      player.grounded = true;
+    }
+  }
+
+  const policeSpeed = 1.65 + level * 0.19;
+  policeX += Math.min(policeSpeed, Math.max(0, player.x - policeX) * 0.04);
+
+  if (player.x - policeX < 29) {
+    running = false;
+    showCover("Erwischt!", `Der Polizist hat dich gefangen. Dein Punktestand: ${score}.`, "Nochmal spielen");
+    return;
+  }
+  if (player.y > 540) resetLevel();
+
+  cameraX = Math.max(0, Math.min(worldEnd - canvas.width, player.x - 300));
+  score = level * 1000 + Math.floor(player.x);
+  updateHud();
+  if (player.x > exitX) finishLevel();
+}
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const sky = ctx.createLinearGradient(0, 0, 0, 500);
+  sky.addColorStop(0, "#25344a");
+  sky.addColorStop(1, "#596579");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, 900, 500);
+
+  for (let x = 70 - (cameraX % 230); x < 950; x += 230) {
+    ctx.fillStyle = "#172333";
+    ctx.fillRect(x, 55, 86, 110);
+    ctx.strokeStyle = "#9aa8b6";
+    ctx.lineWidth = 5;
+    ctx.strokeRect(x, 55, 86, 110);
+    ctx.beginPath();
+    ctx.moveTo(x + 28, 55); ctx.lineTo(x + 28, 165);
+    ctx.moveTo(x + 58, 55); ctx.lineTo(x + 58, 165);
+    ctx.moveTo(x, 110); ctx.lineTo(x + 86, 110);
+    ctx.stroke();
+  }
+
+  ctx.save();
+  ctx.translate(-cameraX, 0);
+
+  for (const [x, w, top] of levels[level]) {
+    ctx.fillStyle = "#596575";
+    ctx.fillRect(x, top, w, 500 - top);
+    ctx.fillStyle = "#b8c2cc";
+    ctx.fillRect(x, top, w, 8);
+    for (let bx = x + 18; bx < x + w; bx += 55) {
+      ctx.fillStyle = "#46515e";
+      ctx.fillRect(bx, top + 22, 28, 8);
+    }
+  }
+
+  ctx.fillStyle = "#48c78e";
+  ctx.fillRect(exitX, 280, 48, 100);
+  ctx.fillStyle = "#d8ffe9";
+  ctx.fillRect(exitX + 9, 292, 30, 88);
+  ctx.fillStyle = "#17202c";
+  ctx.beginPath();
+  ctx.arc(exitX + 32, 335, 3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "white";
+  ctx.font = "bold 16px Arial";
+  ctx.fillText("AUSGANG", exitX - 20, 265);
+
+  ctx.fillStyle = "#253f72";
+  ctx.fillRect(policeX, 332, 28, 48);
+  ctx.fillStyle = "#f0bd91";
+  ctx.beginPath();
+  ctx.arc(policeX + 14, 323, 13, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#16294b";
+  ctx.fillRect(policeX + 2, 309, 24, 8);
+  ctx.fillStyle = "#d7e6ff";
+  ctx.fillRect(policeX + 8, 318, 12, 4);
+
+  ctx.fillStyle = "#f3a13b";
+  ctx.fillRect(player.x, player.y + 17, player.w, 31);
+  ctx.fillStyle = "#f3c69b";
+  ctx.beginPath();
+  ctx.arc(player.x + 14, player.y + 12, 12, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#5a3927";
+  ctx.fillRect(player.x + 2, player.y, 24, 8);
+  ctx.fillStyle = "#18202b";
+  ctx.fillRect(player.x + 6, player.y + 45, 7, 5);
+  ctx.fillRect(player.x + 18, player.y + 45, 7, 5);
+  ctx.restore();
+
+  if (running) update();
+  requestAnimationFrame(draw);
+}
+
+resetLevel();
+updateHud();
+draw();
+</script>
+</body>
+</html>

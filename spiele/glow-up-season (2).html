@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Glow Up Season</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:linear-gradient(135deg,#ffe6f2,#e5e5ff);font-family:Arial,sans-serif;color:#44334f}
+main{max-width:920px;margin:auto;padding:18px}
+header,.panel{background:#ffffffdf;border-radius:22px;padding:17px;box-shadow:0 8px 24px #714f7820}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:15px}
+h1{margin:0;color:#b94d91;font-size:clamp(24px,5vw,36px)}
+h2{margin:0 0 10px}
+.score{background:#fff0a8;padding:10px 14px;border-radius:18px;font-weight:bold}
+.layout{display:grid;grid-template-columns:minmax(230px,.9fr) 1.2fr;gap:15px}
+.scene{min-height:430px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.portrait{width:min(100%,330px);touch-action:none;cursor:crosshair}
+.caption{text-align:center;font-weight:bold;color:#71517e;min-height:24px}
+.sparkles{font-size:22px;min-height:28px}
+.steps,.choices{display:flex;gap:8px;flex-wrap:wrap;margin:13px 0}
+.step{font-size:13px;padding:7px 9px;border-radius:14px;background:#f3edf7;color:#887992}
+.step.active{background:#f8c7e5;color:#773865;font-weight:bold}
+#instruction{line-height:1.45;min-height:48px}
+button{border:0;border-radius:14px;padding:11px 13px;background:#f4e7f5;color:#573c60;font-size:15px;cursor:pointer}
+button:hover{background:#ead0ef;transform:translateY(-1px)}
+button.selected{background:#c9f0e8;outline:2px solid #72bcae}
+button:disabled{opacity:.45;cursor:not-allowed}
+.actions{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:16px}
+.primary{background:#c55d9c;color:white;font-weight:bold}
+#blend{display:none}
+#blend.visible{display:inline-block}
+.overlay{position:fixed;inset:0;background:#392343aa;display:grid;place-items:center;padding:18px;z-index:5}
+.overlay.hidden{display:none}
+.card{background:white;border-radius:25px;padding:27px;max-width:450px;text-align:center;box-shadow:0 12px 40px #24142b55}
+.card h2{color:#b94d91;font-size:29px}
+.card p{line-height:1.5}
+@media(max-width:650px){.layout{grid-template-columns:1fr}.scene{min-height:330px}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>✨ Glow Up Season ✨</h1><div class="score">Punkte: <span id="score">0</span></div></header>
+<div class="layout">
+<section class="scene panel">
+<svg class="portrait" id="person" viewBox="0 0 300 360" aria-label="Deine Styling-Figur">
+<defs>
+<linearGradient id="skin" x2="0" y2="1"><stop stop-color="#f6d2b6"/><stop offset="1" stop-color="#eab99a"/></linearGradient>
+<linearGradient id="shirt" x2="0" y2="1"><stop stop-color="#f2a9cb"/><stop offset="1" stop-color="#c866a1"/></linearGradient>
+<filter id="soften"><feGaussianBlur stdDeviation="2.2"/></filter>
+</defs>
+<ellipse cx="150" cy="342" rx="105" ry="12" fill="#decce4"/>
+<path id="clothes" d="M78 237 Q96 215 122 211 L150 232 L178 211 Q210 215 224 237 L252 329 Q201 351 150 349 Q99 351 48 329Z" fill="url(#shirt)"/>
+<g id="outfitDetail"></g>
+<path d="M128 189 L128 230 Q150 250 172 230 L172 189Z" fill="url(#skin)"/>
+<path id="backHair" d="M81 129 Q75 45 150 40 Q225 45 219 129 L214 199 Q199 221 188 197 L190 118 Q150 94 110 118 L112 198 Q96 218 84 196Z" fill="#70452f"/>
+<ellipse cx="94" cy="139" rx="13" ry="20" fill="#eab99a"/>
+<ellipse cx="206" cy="139" rx="13" ry="20" fill="#eab99a"/>
+<path d="M101 92 Q150 66 199 92 L196 158 Q190 203 150 215 Q110 203 104 158Z" fill="url(#skin)"/>
+<path id="faceGlow" d="M104 116 Q150 88 196 116 L193 160 Q188 198 150 210 Q112 198 107 160Z" fill="#fff2d2" opacity="0"/>
+<ellipse id="blushL" cx="120" cy="157" rx="15" ry="7" fill="#ed819b" opacity="0"/>
+<ellipse id="blushR" cx="180" cy="157" rx="15" ry="7" fill="#ed819b" opacity="0"/>
+<path id="bronzer" d="M110 166 Q120 176 131 168 M169 168 Q180 176 190 166" fill="none" stroke="#b8784e" stroke-width="4" opacity="0"/>
+<path d="M117 125 Q129 117 140 124 M160 124 Q172 117 183 125" fill="none" stroke="#513b35" stroke-width="3" stroke-linecap="round"/>
+<path id="brows" d="" fill="none" stroke="#513b35" stroke-width="4" stroke-linecap="round"/>
+<path d="M117 139 Q128 148 140 139 M160 139 Q172 148 183 139" fill="none" stroke="#493b3a" stroke-width="2"/>
+<ellipse cx="129" cy="139" rx="4" ry="5" fill="#55443d"/><ellipse cx="171" cy="139" rx="4" ry="5" fill="#55443d"/>
+<path id="lashes" d="" fill="none" stroke="#30252b" stroke-width="3" stroke-linecap="round"/>
+<path d="M150 140 Q143 159 150 162" fill="none" stroke="#c58e75" stroke-width="2" stroke-linecap="round"/>
+<path id="lips" d="M138 177 Q150 170 162 177 Q150 188 138 177Z" fill="#b96070"/>
+<path id="frontHair" d="M98 117 Q84 67 119 52 Q165 31 196 65 Q214 82 202 121 Q186 96 166 91 Q133 82 109 111Z" fill="#70452f"/>
+<g id="hairExtra"></g>
+<ellipse id="hairMask" cx="150" cy="77" rx="42" ry="15" fill="#c7a5dd" opacity="0"/>
+<g id="paintMarks"></g>
+</svg>
+<div class="caption" id="lookCaption">Dein eigener Look entsteht!</div>
+<div class="sparkles" id="sparkles">🌸</div>
+</section>
+<section class="panel">
+<h2 id="roundTitle"></h2><div class="steps" id="steps"></div>
+<p id="instruction"></p><div class="choices" id="choices"></div>
+<button id="blend">✨ Verblenden</button>
+<div class="actions"><span id="hint"></span><button class="primary" id="next">Weiter</button></div>
+</section>
+</div>
+</main>
+<div class="overlay" id="overlay"><div class="card">
+<h2 id="overlayTitle">Glow Up Season</h2>
+<p id="overlayText">Wähle Pflege und Make-up aus und trage sie auf die Figur auf. Danach kannst du Frisuren, Haarfarben und Outfits ausprobieren!</p>
+<button class="primary" id="start">Los geht's!</button>
+</div></div>
+<script>
+const $=id=>document.getElementById(id);
+const rounds=["Pflege","Haare","Make-up","Outfits"];
+const colors={Braun:"#70452f",Blond:"#d6ae55",Schwarz:"#302631"};
+const productColors={
+Gesichtspflege:"#e5f2fa",Haarmaske:"#b586d0",Foundation:"#e9c2a4",
+Concealer:"#f5d9bd",Bronzer:"#ad7148",Blush:"#ef779a",
+Highlighter:"#fff0ae",Mascara:"#362833",Augenbrauengel:"#564039","Lip gloss":"#f04d83"
+};
+let stage=0,faceCare=false,hairCare=false,style="",color="",makeup=new Set(),outfit="",tool="",drawing=null,blended=false;
+function points(){return Number(faceCare)+Number(hairCare)+Number(!!style)+Number(!!color)+makeup.size+Number(!!outfit)}
+function addButton(label,selected,fn){
+  const b=document.createElement("button");b.textContent=label;
+  if(selected)b.classList.add("selected");
+  b.onclick=fn;$("choices").appendChild(b);
+}
+function refresh(){
+  $("score").textContent=points();
+  $("faceGlow").setAttribute("opacity",faceCare?"0.28":"0");
+  $("hairMask").setAttribute("opacity",hairCare?".88":"0");
+  $("blushL").setAttribute("opacity",makeup.has("Blush")?".65":"0");
+  $("blushR").setAttribute("opacity",makeup.has("Blush")?".65":"0");
+  $("bronzer").setAttribute("opacity",makeup.has("Bronzer")?".75":"0");
+  $("lips").setAttribute("fill",makeup.has("Lip gloss")?"#ed5689":"#b96070");
+  $("lashes").setAttribute("d",makeup.has("Mascara")?"M117 138 l-5 -5 M122 140 l-2 -6 M179 140 l2 -6 M184 138 l5 -5":"");
+  $("brows").setAttribute("d",makeup.has("Augenbrauengel")?"M118 122 Q129 115 140 121 M160 121 Q172 115 182 122":"");
+  $("faceGlow").setAttribute("fill",makeup.has("Foundation")?"#fff0c4":"#fff2d2");
+  $("backHair").setAttribute("fill",color||colors.Braun);
+  $("frontHair").setAttribute("fill",color||colors.Braun);
+  $("backHair").setAttribute("opacity",style?"0":"1");
+  $("frontHair").setAttribute("opacity",style?"0":"1");
+  const hc=color||colors.Braun;
+  const styles={
+    "Pferdeschwanz":'<path d="M196 84 Q252 72 248 139 Q244 173 220 168 Q238 135 203 113Z" fill="'+hc+'" stroke="#513b35" stroke-width="2"/><path d="M99 119 Q90 64 127 49 Q170 33 196 64 Q207 79 201 112 Q180 88 157 86 Q125 86 108 119Z" fill="'+hc+'" stroke="#513b35" stroke-width="2"/>',
+    "Geflochtener Zopf":'<path d="M199 104 Q221 113 211 132 Q231 144 212 160 Q232 174 211 190 Q229 204 210 218" fill="none" stroke="'+hc+'" stroke-width="17" stroke-linecap="round"/><path d="M202 119 l17 10 M204 148 l17 8 M204 178 l17 8 M205 204 l13 6" stroke="#eac5a6" stroke-width="3"/><path d="M99 119 Q90 64 127 49 Q170 33 196 64 Q207 79 201 112 Q180 88 157 86 Q125 86 108 119Z" fill="'+hc+'" stroke="#513b35" stroke-width="2"/>',
+    "Dutt":'<circle cx="150" cy="47" r="25" fill="'+hc+'" stroke="#513b35" stroke-width="2"/><path d="M99 119 Q90 64 127 49 Q170 33 196 64 Q207 79 201 112 Q180 88 157 86 Q125 86 108 119Z" fill="'+hc+'" stroke="#513b35" stroke-width="2"/>',
+    "Sleek-Zopf":'<path d="M198 84 Q250 91 243 145 Q239 170 220 167 Q233 132 202 112Z" fill="'+hc+'" stroke="#513b35" stroke-width="2"/><path d="M99 118 Q96 62 145 49 Q186 46 201 88 Q179 81 160 87 Q128 92 108 118Z" fill="'+hc+'" stroke="#513b35" stroke-width="2"/>'
+  };
+  $("hairExtra").innerHTML=styles[style]||"";
+  const fills={"Rock und enges Oberteil":"#dc78aa","Baggy-Jeans und enges Longsleeve":"#8aa8d9","Schlaghose mit Hoodie":"#b48bd0","Pilates-Outfit":"#83bdb6"};
+  $("clothes").setAttribute("fill",fills[outfit]||"url(#shirt)");
+  $("outfitDetail").innerHTML=outfit==="Rock und enges Oberteil"?'<path d="M121 239 L150 253 L179 239 M99 287 L201 287" fill="none" stroke="#fff1f8" stroke-width="5"/>':
+    outfit==="Baggy-Jeans und enges Longsleeve"?'<path d="M150 240 V329 M92 285 H208" fill="none" stroke="#eaf0ff" stroke-width="5"/>':
+    outfit==="Schlaghose mit Hoodie"?'<path d="M119 231 Q150 268 181 231 M134 268 Q150 280 166 268" fill="none" stroke="#f4e9ff" stroke-width="5"/>':
+    outfit==="Pilates-Outfit"?'<path d="M122 244 L150 258 L178 244 M150 260 V329" fill="none" stroke="#e1fff8" stroke-width="5"/>':"";
+  $("lookCaption").textContent=outfit||"Dein eigener Look entsteht!";
+  $("sparkles").textContent=faceCare||hairCare||makeup.size?"✨ 🫧 ✨":"🌸";
+  $("paintMarks").setAttribute("filter",blended?"url(#soften)":"none");
+  $("paintMarks").setAttribute("opacity",blended?".68":"1");
+}
+function render(){
+  $("steps").innerHTML="";
+  rounds.forEach((r,i)=>{const s=document.createElement("span");s.className="step"+(i===stage?" active":"");s.textContent=(i+1)+". "+r;$("steps").appendChild(s)});
+  $("choices").innerHTML="";
+  let ready=false;
+  if(stage===0){
+    $("roundTitle").textContent="1. Pflege-Runde";
+    $("instruction").textContent="Wähle ein Produkt und zieh es über Gesicht oder Haare.";
+    addButton("Gesichtspflege",tool==="Gesichtspflege",()=>{tool="Gesichtspflege";render();$("hint").textContent="Ziehe über das Gesicht!"});
+    addButton("Haarmaske",tool==="Haarmaske",()=>{tool="Haarmaske";render();$("hint").textContent="Ziehe über die Haare!"});
+    ready=faceCare&&hairCare;
+  }else if(stage===1){
+    $("roundTitle").textContent="2. Haar-Runde";
+    $("instruction").textContent="Klicke deine Lieblingsfrisur und Haarfarbe an.";
+    ["Pferdeschwanz","Geflochtener Zopf","Dutt","Sleek-Zopf"].forEach(x=>addButton(x,style===x,()=>{style=x;refresh();render()}));
+    Object.keys(colors).forEach(x=>addButton(x,color===colors[x],()=>{color=colors[x];refresh();render()}));
+    ready=!!style&&!!color;
+  }else if(stage===2){
+    $("roundTitle").textContent="3. Make-up-Runde";
+    $("instruction").textContent="Wähle Make-up und zieh es über das Gesicht. Du kannst mehrere Sachen nehmen.";
+    ["Foundation","Concealer","Bronzer","Blush","Highlighter","Mascara","Augenbrauengel","Lip gloss"].forEach(x=>
+      addButton(x,tool===x,()=>{tool=x;render();$("hint").textContent="Ziehe über das Gesicht!"}));
+    ready=makeup.size>0;
+  }else{
+    $("roundTitle").textContent="4. Outfit-Runde";
+    $("instruction").textContent="Klicke dein Lieblingsoutfit an.";
+    ["Rock und enges Oberteil","Baggy-Jeans und enges Longsleeve","Schlaghose mit Hoodie","Pilates-Outfit"].forEach(x=>addButton(x,outfit===x,()=>{outfit=x;refresh();render()}));
+    ready=!!outfit;
+  }
+  $("blend").classList.toggle("visible",$("paintMarks").children.length>0);
+  $("blend").textContent=blended?"✨ Verblendung lösen":"✨ Verblenden";
+  $("blend").classList.toggle("selected",blended);
+  $("hint").textContent=ready?"Prima!":($("hint").textContent||"Wähle deine Sachen aus.");
+  $("next").textContent=stage===3?"Look fertig!":"Weiter";
+  $("next").disabled=!ready;
+  $("next").onclick=()=>{if(!ready)return;if(stage<3){stage++;tool="";render()}else win()};
+  refresh();
+}
+function toPoint(e){
+  const p=$("person").createSVGPoint();p.x=e.clientX;p.y=e.clientY;
+  return p.matrixTransform($("person").getScreenCTM().inverse());
+}
+function allowed(q){
+  if(tool==="Haarmaske")return q.y>35&&q.y<135&&q.x>75&&q.x<225;
+  if(tool==="Gesichtspflege"||stage===2)return q.y>90&&q.y<215&&q.x>100&&q.x<200;
+  return false;
+}
+function startStroke(e){
+  if(!tool||!(stage===0||stage===2))return;
+  const q=toPoint(e);if(!allowed(q))return;
+  e.preventDefault();$("person").setPointerCapture(e.pointerId);
+  drawing=document.createElementNS("http://www.w3.org/2000/svg","path");
+  drawing.setAttribute("d","M"+q.x+" "+q.y);
+  drawing.setAttribute("fill","none");
+  drawing.setAttribute("stroke",productColors[tool]||"#e5a5c2");
+  drawing.setAttribute("stroke-width",tool==="Mascara"||tool==="Augenbrauengel"?8:18);
+  drawing.setAttribute("stroke-linecap","round");
+  drawing.setAttribute("stroke-linejoin","round");
+  drawing.setAttribute("opacity",tool==="Gesichtspflege"||tool==="Haarmaske"?".7":".55");
+  $("paintMarks").appendChild(drawing);
+  if(tool==="Gesichtspflege")faceCare=true;
+  if(tool==="Haarmaske")hairCare=true;
+  if(stage===2)makeup.add(tool);
+  refresh();
+}
+function moveStroke(e){
+  if(!drawing)return;
+  const q=toPoint(e);if(!allowed(q))return;
+  drawing.setAttribute("d",drawing.getAttribute("d")+" L"+q.x+" "+q.y);
+}
+$("person").addEventListener("pointerdown",startStroke);
+$("person").addEventListener("pointermove",moveStroke);
+$("person").addEventListener("pointerup",()=>{if(drawing){drawing=null;render()}});
+$("person").addEventListener("pointercancel",()=>{drawing=null;render()});
+$("blend").onclick=()=>{blended=!blended;refresh();render()};
+function win(){
+  $("overlayTitle").textContent="Dein Look ist fertig! 🎉";
+  $("overlayText").textContent="Du hast deinen eigenen Look gestaltet. Punkte: "+points()+" – toll gemacht!";
+  $("start").textContent="Nochmal spielen";$("overlay").classList.remove("hidden");
+}
+function reset(){
+  stage=0;faceCare=false;hairCare=false;style="";color="";makeup=new Set();outfit="";tool="";drawing=null;blended=false;
+  $("paintMarks").innerHTML="";$("overlay").classList.add("hidden");
+  $("overlayTitle").textContent="Glow Up Season";
+  $("overlayText").textContent="Wähle Pflege und Make-up aus und trage sie auf die Figur auf. Danach kannst du Frisuren, Haarfarben und Outfits ausprobieren!";
+  $("start").textContent="Los geht's!";render();
+}
+$("start").onclick=reset;
+render();
+</script>
+</body>
+</html>
