@@ -1,0 +1,231 @@
+<!-- Turbo-Rennen.Co – Erstellt mit KI-Unterstützung -->
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Turbo-Rennen.Co</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:16px;background:#10251c;color:white;font-family:Arial,sans-serif;text-align:center}
+main{max-width:900px;margin:auto}
+h1{color:#ffe875;margin:4px}
+#stage{position:relative}
+canvas{width:100%;height:auto;display:block;border:3px solid #d6e5c2;border-radius:12px}
+.panel{position:absolute;inset:0;background:#10241eef;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px}
+.hidden{display:none!important}
+.choices{display:flex;flex-wrap:wrap;justify-content:center;gap:7px;margin:6px}
+button{padding:9px 13px;border:2px solid #d5e8c5;border-radius:9px;background:#315b42;color:white;font-size:16px;cursor:pointer}
+button.selected{background:#b64a28}
+#start,#again{background:#db7828;font-weight:bold;margin-top:10px}
+#hud{display:flex;justify-content:space-around;padding:8px;font-size:18px}
+.small{font-size:14px;line-height:1.4}
+</style>
+</head>
+<body>
+<main>
+<h1>🏁 Turbo-Rennen.Co 🏁</h1>
+<div id="hud" class="hidden">
+  <span id="distance">Rennen: 0%</span>
+  <span id="speed">Tempo: 0</span>
+  <span id="rival">KI: 0%</span>
+</div>
+<div id="stage">
+<canvas id="game" width="900" height="560"></canvas>
+<section id="menu" class="panel">
+  <h2>Dein Rennen wartet!</h2>
+  <p class="small">Fahre aus der Sicht hinter deinem Auto. ↑ Gas, ↓ bremsen, ← → lenken. Sei schneller als die KI!</p>
+  <strong>Strecke auswählen</strong><div class="choices" id="tracks"></div>
+  <strong>Auto auswählen</strong><div class="choices" id="cars"></div>
+  <button id="start">Rennen starten</button>
+</section>
+<section id="end" class="panel hidden">
+  <h2 id="result"></h2><p id="message"></p>
+  <button id="again">Nochmal spielen</button>
+</section>
+</div>
+<p class="small">Bleib auf der Strecke und schaffe das Rennen vor der KI!</p>
+</main>
+<script>
+(()=>{
+const canvas=document.querySelector("#game"),ctx=canvas.getContext("2d");
+const menu=document.querySelector("#menu"),end=document.querySelector("#end");
+const tracks=[
+  {name:"Waldpark",sky:"#9bd5ed",grass:"#4e9b4b"},
+  {name:"Sonnenfeld",sky:"#f4c879",grass:"#9cab4e"},
+  {name:"Seeblick",sky:"#86c9df",grass:"#4d995c"}
+];
+const cars=[
+  {name:"Blitz",color:"#f44732"},
+  {name:"Sturm",color:"#29a9df"},
+  {name:"Falke",color:"#f4c52e"}
+];
+const raceLength=8000,keys={};
+let track=0,car=0,player=0,ai=0,speed=0,side=0,running=false,last=0;
+
+function bend(d){
+  return Math.sin(d/(670+track*75))*95+
+         Math.sin(d/(1220+track*90))*58+
+         Math.sin(d/(390+track*40))*18;
+}
+function polygon(points,color){
+  ctx.fillStyle=color;
+  ctx.beginPath();
+  ctx.moveTo(points[0][0],points[0][1]);
+  for(let i=1;i<points.length;i++)ctx.lineTo(points[i][0],points[i][1]);
+  ctx.closePath();
+  ctx.fill();
+}
+function carShape(x,y,scale,color){
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.scale(scale,scale);
+  ctx.fillStyle="#111";
+  ctx.fillRect(-25,-8,12,19);
+  ctx.fillRect(13,-8,12,19);
+  ctx.fillStyle=color;
+  ctx.beginPath();
+  ctx.moveTo(-27,13);ctx.lineTo(-22,-13);ctx.lineTo(-13,-21);
+  ctx.lineTo(15,-21);ctx.lineTo(25,-9);ctx.lineTo(28,13);
+  ctx.closePath();ctx.fill();
+  ctx.fillStyle="#bde5ee";
+  ctx.beginPath();
+  ctx.moveTo(-13,-15);ctx.lineTo(-8,-20);ctx.lineTo(11,-20);
+  ctx.lineTo(17,-12);ctx.lineTo(15,-5);ctx.lineTo(-13,-5);
+  ctx.closePath();ctx.fill();
+  ctx.fillStyle="#fff5bd";
+  ctx.fillRect(-24,7,6,4);ctx.fillRect(18,7,6,4);
+  ctx.restore();
+}
+function draw(){
+  const W=900,H=560,base=bend(player);
+  ctx.fillStyle=tracks[track].sky;
+  ctx.fillRect(0,0,W,H);
+  ctx.fillStyle="#d7e5a1";
+  ctx.beginPath();ctx.ellipse(720,105,48,48,0,0,7);ctx.fill();
+  ctx.fillStyle=tracks[track].grass;
+  ctx.fillRect(0,130,W,H-130);
+
+  ctx.fillStyle="rgba(39,104,66,.45)";
+  for(let x=-70;x<1000;x+=180){
+    ctx.beginPath();ctx.ellipse(x,145,145,48,0,Math.PI,Math.PI*2);ctx.fill();
+  }
+
+  for(let i=0;i<44;i++){
+    const t1=i/44,t2=(i+1)/44;
+    const y1=130+t1*t1*430,y2=130+t2*t2*430;
+    const z1=(1-t1)*1450,z2=(1-t2)*1450;
+    const c1=450+(bend(player+z1)-base)*.78;
+    const c2=450+(bend(player+z2)-base)*.78;
+    const w1=30+t1*340,w2=30+t2*340;
+    polygon([[0,y1],[c1-w1-22*t1,y1],[c2-w2-22*t2,y2],[0,y2]],tracks[track].grass);
+    polygon([[c1+w1+22*t1,y1],[900,y1],[900,y2],[c2+w2+22*t2,y2]],tracks[track].grass);
+    polygon([[c1-w1-12*t1,y1],[c1-w1,y1],[c2-w2,y2],[c2-w2-12*t2,y2]],i%2?"#f5f1df":"#d94337");
+    polygon([[c1+w1,y1],[c1+w1+12*t1,y1],[c2+w2+12*t2,y2],[c2+w2,y2]],i%2?"#f5f1df":"#d94337");
+    polygon([[c1-w1,y1],[c1+w1,y1],[c2+w2,y2],[c2-w2,y2]],"#353a3d");
+    if(Math.floor((player+z1)/150)%2===0){
+      polygon([[c1-3*t1,y1],[c1+3*t1,y1],[c2+3*t2,y2],[c2-3*t2,y2]],"rgba(245,235,205,.65)");
+    }
+  }
+
+  for(let i=0;i<13;i++){
+    const t=(i+1)/14,y=130+t*t*420,size=8+t*22;
+    for(const sideTree of [-1,1]){
+      const x=450+(bend(player+(1-t)*1450)-base)*.78+sideTree*(45+t*385);
+      ctx.fillStyle="#67482b";
+      ctx.fillRect(x-size*.12,y-size*.15,size*.24,size*.7);
+      ctx.fillStyle="#205d35";
+      ctx.beginPath();ctx.arc(x,y-size*.45,size*.55,0,7);ctx.fill();
+      ctx.fillStyle="#43894a";
+      ctx.beginPath();ctx.arc(x-size*.18,y-size*.62,size*.34,0,7);ctx.fill();
+    }
+  }
+
+  const gap=ai-player;
+  if(gap>120&&gap<1450){
+    const t=1-gap/1450,y=130+t*t*430;
+    const x=450+(bend(player+gap)-base)*.78+(gap%2?1:-1)*(25+t*90);
+    carShape(x,y,0.25+t*.7,"#53d8ee");
+  }
+  carShape(450+side*275,470,1,cars[car].color);
+  ctx.fillStyle="rgba(15,20,22,.7)";
+  ctx.fillRect(0,535,900,25);
+}
+function finish(won){
+  running=false;
+  end.classList.remove("hidden");
+  document.querySelector("#result").textContent=won?"Du hast gewonnen! 🏆":"Die KI war zuerst im Ziel!";
+  document.querySelector("#message").textContent=won?"Starke Fahrt!":"Probier es gleich noch einmal.";
+}
+function start(){
+  player=0;ai=0;speed=0;side=0;running=true;last=performance.now();
+  menu.classList.add("hidden");
+  end.classList.add("hidden");
+  document.querySelector("#hud").classList.remove("hidden");
+  requestAnimationFrame(loop);
+}
+function loop(now){
+  if(!running)return;
+  const dt=Math.min((now-last)/1000,.04);
+  last=now;
+  if(keys.ArrowUp)speed=Math.min(200,speed+105*dt);
+  else speed=Math.max(0,speed-27*dt);
+  if(keys.ArrowDown)speed=Math.max(0,speed-180*dt);
+  side+=((keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0))*dt*(.75+speed/160);
+  side=Math.max(-1.25,Math.min(1.25,side));
+  if(Math.abs(side)>0.9)speed=Math.max(45,speed-70*dt);
+  player+=speed*dt*.62;
+  ai+=95*dt;
+  draw();
+  document.querySelector("#distance").textContent="Rennen: "+Math.min(100,Math.floor(player/raceLength*100))+"%";
+  document.querySelector("#rival").textContent="KI: "+Math.min(100,Math.floor(ai/raceLength*100))+"%";
+  document.querySelector("#speed").textContent="Tempo: "+Math.round(speed);
+  if(player>=raceLength||ai>=raceLength){
+    finish(player>=raceLength&&player>ai);
+    return;
+  }
+  requestAnimationFrame(loop);
+}
+tracks.forEach((t,i)=>{
+  const b=document.createElement("button");
+  b.textContent=t.name;
+  b.onclick=()=>{
+    track=i;
+    document.querySelectorAll("#tracks button").forEach(x=>x.classList.remove("selected"));
+    b.classList.add("selected");
+    draw();
+  };
+  if(!i)b.classList.add("selected");
+  document.querySelector("#tracks").appendChild(b);
+});
+cars.forEach((c,i)=>{
+  const b=document.createElement("button");
+  b.textContent=c.name;
+  b.style.borderColor=c.color;
+  b.onclick=()=>{
+    car=i;
+    document.querySelectorAll("#cars button").forEach(x=>x.classList.remove("selected"));
+    b.classList.add("selected");
+    draw();
+  };
+  if(!i)b.classList.add("selected");
+  document.querySelector("#cars").appendChild(b);
+});
+document.querySelector("#start").onclick=start;
+document.querySelector("#again").onclick=()=>{
+  end.classList.add("hidden");
+  menu.classList.remove("hidden");
+  document.querySelector("#hud").classList.add("hidden");
+};
+addEventListener("keydown",e=>{
+  if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.key)){
+    e.preventDefault();
+    keys[e.key]=true;
+  }
+});
+addEventListener("keyup",e=>keys[e.key]=false);
+draw();
+})();
+</script>
+</body>
+</html>

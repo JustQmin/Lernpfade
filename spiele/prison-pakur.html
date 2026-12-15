@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prison Pakur</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101829;color:#fff;font-family:Arial,sans-serif;text-align:center}
+main{max-width:850px;margin:auto;padding:16px}
+h1{margin:4px 0 12px;color:#ffd65a}
+.hud{display:flex;justify-content:space-between;gap:10px;margin:8px 0;font-weight:bold}
+canvas{display:block;width:100%;height:auto;border:3px solid #53647a;border-radius:12px;background:#24374a}
+#overlay{position:fixed;inset:0;background:#07101ddd;display:flex;align-items:center;justify-content:center;padding:20px}
+.card{max-width:440px;background:#1c2c40;border:2px solid #ffd65a;border-radius:18px;padding:24px;box-shadow:0 10px 40px #0008}
+.card h2{color:#ffd65a;margin-top:0}
+button{border:0;border-radius:12px;background:#ffd65a;color:#172033;font-size:18px;font-weight:bold;padding:12px 24px;cursor:pointer}
+button:hover{background:#ffe58c}
+.small{color:#d5e0ed;line-height:1.5}
+</style>
+</head>
+<body>
+<main>
+  <h1>Prison Pakur</h1>
+  <div class="hud">
+    <span id="level">Level: 1 / 5</span>
+    <span id="score">Punkte: 0</span>
+    <span id="progress">Weg: 0%</span>
+  </div>
+  <canvas id="game" width="800" height="440" aria-label="Prison Pakur Spiel"></canvas>
+</main>
+
+<div id="overlay">
+  <div class="card">
+    <h2 id="title">Prison Pakur</h2>
+    <p id="message" class="small">Weiche den Polizisten und der Lava aus und sammle ⭐ für Punkte!<br>
+    Bewege dich mit den Pfeiltasten ↑ und ↓. Schaffst du alle 5 Level?</p>
+    <button id="start">Start</button>
+  </div>
+</div>
+
+<script>
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+const overlay=document.getElementById("overlay");
+const title=document.getElementById("title");
+const message=document.getElementById("message");
+const startButton=document.getElementById("start");
+const levelText=document.getElementById("level");
+const scoreText=document.getElementById("score");
+const progressText=document.getElementById("progress");
+
+let level=1,score=0,distance=0,speed=3,playerY=220;
+let objects=[],keys={},running=false,lastTime=0,nextSpawn=330;
+
+function begin(){
+  level=1;score=0;startLevel();
+  overlay.style.display="none";
+  running=true;lastTime=0;
+  requestAnimationFrame(loop);
+}
+function startLevel(){
+  distance=0;playerY=220;objects=[];
+  speed=2.8+level*0.48;nextSpawn=330;
+  updateHud();
+}
+function updateHud(){
+  levelText.textContent="Level: "+level+" / 5";
+  scoreText.textContent="Punkte: "+score;
+  progressText.textContent="Weg: "+Math.min(100,Math.floor(distance/12))+"%";
+}
+function finish(reason){
+  running=false;
+  overlay.style.display="flex";
+  title.textContent=reason?"Zurück zum Anfang!":"Geschafft!";
+  message.textContent=reason
+    ?"Du bist "+reason+" erwischt worden. Es geht zurück zu Level 1. Deine Punkte bleiben erhalten."
+    :"Du hast alle 5 Level geschafft und bist ausgebrochen! Toll gespielt!";
+  startButton.textContent=reason?"Weiter bei Level 1":"Nochmal spielen";
+}
+function draw(){
+  ctx.clearRect(0,0,800,440);
+  ctx.fillStyle="#263b4e";ctx.fillRect(0,0,800,440);
+  ctx.fillStyle="#334d61";ctx.fillRect(0,60,800,320);
+  ctx.strokeStyle="#8ba0af";ctx.lineWidth=3;ctx.setLineDash([18,20]);
+  ctx.beginPath();ctx.moveTo(0,220);ctx.lineTo(800,220);ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle="#b4c2cc";ctx.fillRect(22,72,12,296);
+  ctx.fillStyle="#d5e0e8";ctx.font="bold 15px Arial";ctx.fillText("START",42,92);
+  ctx.fillStyle="#75d18b";ctx.fillRect(755,72,24,296);
+  ctx.save();ctx.translate(773,220);ctx.rotate(-Math.PI/2);
+  ctx.fillStyle="#103d25";ctx.font="bold 14px Arial";ctx.fillText("AUSGANG",-31,5);ctx.restore();
+
+  for(const o of objects){
+    if(o.type==="star"){
+      ctx.font="30px Arial";ctx.textAlign="center";ctx.fillText("⭐",o.x,o.y+10);
+    }else if(o.type==="police"){
+      ctx.font="32px Arial";ctx.textAlign="center";ctx.fillText("🚔",o.x,o.y+11);
+    }else{
+      ctx.fillStyle="#e84b16";ctx.beginPath();ctx.ellipse(o.x,o.y,24,15,0,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle="#ffb22e";ctx.beginPath();ctx.ellipse(o.x,o.y+2,15,8,0,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle="#ffef8a";ctx.beginPath();ctx.arc(o.x-5,o.y,3,0,Math.PI*2);ctx.arc(o.x+7,o.y+3,2,0,Math.PI*2);ctx.fill();
+    }
+  }
+  ctx.textAlign="center";
+  ctx.fillStyle="#ffd65a";ctx.beginPath();ctx.arc(110,playerY,19,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle="#24374a";ctx.beginPath();ctx.arc(104,playerY-3,2,0,Math.PI*2);ctx.arc(116,playerY-3,2,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle="#24374a";ctx.lineWidth=2;ctx.beginPath();ctx.arc(110,playerY+2,7,0.2,Math.PI-0.2);ctx.stroke();
+  ctx.font="bold 12px Arial";ctx.fillStyle="#fff";ctx.fillText("DU",110,playerY+34);
+}
+function loop(time){
+  if(!running)return;
+  const dt=Math.min((time-lastTime)/16.67||1,2);lastTime=time;
+  if(keys.ArrowUp)playerY-=4.1*dt;
+  if(keys.ArrowDown)playerY+=4.1*dt;
+  playerY=Math.max(83,Math.min(357,playerY));
+
+  distance+=speed*dt;
+  if(distance>=1200){
+    if(level===5){draw();finish("");return}
+    level++;startLevel();
+  }
+  if(distance>=nextSpawn){
+    const laneY=[120,220,320][Math.floor(Math.random()*3)];
+    const danger=Math.random()<0.55?"police":"lava";
+    objects.push({x:830,y:laneY,type:danger});
+    if(Math.random()<0.82)objects.push({x:1010,y:[120,220,320][Math.floor(Math.random()*3)],type:"star"});
+    nextSpawn+=360+Math.random()*180;
+  }
+  for(const o of objects)o.x-=speed*dt;
+  objects=objects.filter(o=>o.x>-50);
+  for(let i=objects.length-1;i>=0;i--){
+    const o=objects[i];
+    if(Math.abs(o.x-110)<28&&Math.abs(o.y-playerY)<28){
+      if(o.type==="police"){draw();finish("von den Polizisten");return}
+      if(o.type==="lava"){draw();finish("von der Lava");return}
+      score+=10;objects.splice(i,1);
+    }
+  }
+  updateHud();draw();requestAnimationFrame(loop);
+}
+document.addEventListener("keydown",e=>{
+  if(["ArrowUp","ArrowDown"].includes(e.key)){e.preventDefault();keys[e.key]=true}
+});
+document.addEventListener("keyup",e=>{keys[e.key]=false});
+startButton.addEventListener("click",begin);
+draw();
+</script>
+</body>
+</html>

@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<!-- Maxim der Dino – Erstellt mit KI-Unterstützung -->
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maxim der Dino</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:18px;background:#17222b;color:#fff;font-family:Arial,sans-serif;display:flex;justify-content:center}
+main{width:min(900px,100%)}
+h1{text-align:center;color:#a8f071;margin:0 0 12px}
+#stats{display:flex;justify-content:space-between;gap:10px;margin-bottom:10px}
+.badge{background:#293944;border-radius:10px;padding:9px 14px;font-weight:bold}
+#stage{position:relative;border:3px solid #89a477;border-radius:14px;overflow:hidden;background:#d9f3f3}
+canvas{display:block;width:100%;height:auto}
+#cover{position:absolute;inset:0;background:#13212de8;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px}
+.card{max-width:430px;background:#293944;border:2px solid #a8f071;border-radius:18px;padding:24px}
+.card h2{color:#a8f071;margin:0 0 10px;font-size:30px}
+.card p{line-height:1.5}
+button{border:0;border-radius:10px;padding:12px 20px;background:#a8f071;color:#173016;font-size:17px;font-weight:bold;cursor:pointer}
+#hint{text-align:center;color:#d1e5d8;margin:10px 0 0}
+</style>
+</head>
+<body>
+<main>
+<h1>🦖 Maxim der Dino</h1>
+<div id="stats">
+  <div class="badge">Level: <span id="level">1</span> / 28</div>
+  <div class="badge">Punkte: <span id="score">0</span></div>
+</div>
+<div id="stage">
+  <canvas id="game" width="3840" height="1620"></canvas>
+  <div id="cover">
+    <div class="card">
+      <h2 id="title">Maxim der Dino</h2>
+      <p id="info">Ein spannendes Kakteen-Abenteuer! Drücke die <b>Leertaste</b>, um zu springen. Schaffe alle 28 Level. Bei einem Zusammenstoß startet das Level neu.</p>
+      <button id="play">Spiel starten</button>
+    </div>
+  </div>
+</div>
+<p id="hint">Drücke die Leertaste zum Springen.</p>
+</main>
+<script>
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const cover=document.getElementById('cover'),title=document.getElementById('title');
+const info=document.getElementById('info'),play=document.getElementById('play');
+const levelText=document.getElementById('level'),scoreText=document.getElementById('score');
+let level=1,score=0,running=false,ended=false,hit=false,last=0,passed=0,spawn=1;
+let dino={x:125,y:278,vy:0},cacti=[];
+const ground=310;
+function resetLevel(){
+  dino.y=278;dino.vy=0;cacti=[];passed=0;spawn=1.1;hit=false;
+  cover.style.display='none';running=true;last=performance.now();
+}
+function begin(){
+  level=1;score=0;ended=false;
+  levelText.textContent=level;scoreText.textContent=score;
+  resetLevel();
+}
+play.onclick=begin;
+function jump(){
+  if(running&&!hit&&dino.y>=277)dino.vy=-610;
+}
+window.addEventListener('keydown',e=>{
+  if(e.code==='Space'){e.preventDefault();jump()}
+});
+canvas.addEventListener('pointerdown',jump);
+function drawDino(){
+  const x=dino.x,y=dino.y;
+  ctx.fillStyle='#3d9b58';ctx.fillRect(x,y,48,29);
+  ctx.fillRect(x+29,y-24,27,25);
+  ctx.fillStyle='#245c38';ctx.fillRect(x+35,y-29,22,8);
+  ctx.fillStyle='#fff';ctx.fillRect(x+47,y-17,6,6);
+  ctx.fillStyle='#1b3024';ctx.fillRect(x+51,y-15,3,3);
+  ctx.fillStyle='#347c49';ctx.fillRect(x-13,y+8,15,9);
+  ctx.fillStyle='#286b3f';
+  if(dino.y>=277){ctx.fillRect(x+8,y+25,10,13);ctx.fillRect(x+34,y+25,10,13)}
+  else{ctx.fillRect(x+8,y+25,10,9);ctx.fillRect(x+34,y+25,10,9)}
+}
+function drawCactus(c){
+  const x=c.x,y=ground-c.h;
+  ctx.fillStyle='#23874f';
+  ctx.fillRect(x+8,y,14,c.h);
+  ctx.fillRect(x,y+15,10,20);
+  ctx.fillRect(x+1,y+15,13,8);
+  ctx.fillRect(x+19,y+25,11,22);
+  ctx.fillRect(x+15,y+25,15,8);
+  ctx.fillStyle='#56b66c';ctx.fillRect(x+11,y+4,3,c.h-7);
+}
+function draw(){
+  ctx.setTransform(canvas.width/900,0,0,canvas.height/380,0,0);
+  ctx.clearRect(0,0,900,380);
+  ctx.fillStyle='#d9f3f3';ctx.fillRect(0,0,900,380);
+  ctx.fillStyle='#fff';
+  [[130,75],[470,55],[730,105]].forEach(([x,y])=>{
+    ctx.beginPath();
+    ctx.arc(x,y,18,0,Math.PI*2);
+    ctx.arc(x+20,y-7,22,0,Math.PI*2);
+    ctx.arc(x+43,y,16,0,Math.PI*2);
+    ctx.fill();
+  });
+  ctx.fillStyle='#b5dfc0';ctx.beginPath();ctx.moveTo(0,260);
+  ctx.quadraticCurveTo(180,190,360,260);
+  ctx.quadraticCurveTo(590,180,900,260);
+  ctx.lineTo(900,ground);ctx.lineTo(0,ground);ctx.fill();
+  ctx.fillStyle='#715c43';ctx.fillRect(0,ground,900,70);
+  ctx.fillStyle='#a58a5c';ctx.fillRect(0,ground,900,5);
+  ctx.fillStyle='#e5d0a1';
+  for(let x=15;x<900;x+=74)ctx.fillRect(x,ground+23,27,4);
+  cacti.forEach(drawCactus);drawDino();
+  ctx.fillStyle='#334a3d';ctx.font='bold 17px Arial';ctx.textAlign='right';
+  ctx.fillText('LEVEL '+level+' / 28',875,30);
+}
+function update(dt){
+  if(!running||hit||ended)return;
+  const speed=320+level*12;
+  dino.vy+=1550*dt;dino.y+=dino.vy*dt;
+  if(dino.y>278){dino.y=278;dino.vy=0}
+  spawn-=dt;
+  if(spawn<=0){
+    const h=38+Math.random()*22;
+    cacti.push({x:920,h,w:30});
+    spawn=Math.max(.78,1.42-level*.018)+Math.random()*.35;
+  }
+  for(const c of cacti)c.x-=speed*dt;
+  cacti=cacti.filter(c=>{
+    if(c.x+c.w<dino.x&&!c.counted){
+      c.counted=true;passed++;score+=10;scoreText.textContent=score;
+    }
+    return c.x>-40;
+  });
+  for(const c of cacti){
+    if(dino.x+43>c.x+2&&dino.x+5<c.x+c.w-2&&dino.y+37>ground-c.h+4){
+      hit=true;running=false;cover.style.display='flex';
+      title.textContent='Autsch! Level '+level;
+      info.textContent='Du bist an einem Kaktus angestoßen. Das Level startet gleich neu!';
+      play.textContent='Jetzt neu starten';
+      setTimeout(()=>{if(hit&&!ended)resetLevel()},1100);
+      break;
+    }
+  }
+  if(passed>=5){
+    if(level===28){
+      running=false;ended=true;cover.style.display='flex';
+      title.textContent='🎉 Geschafft!';
+      info.textContent='Maxim hat alle 28 Level geschafft! Deine Punkte: '+score;
+      play.textContent='Nochmal spielen';
+    }else{
+      level++;levelText.textContent=level;passed=0;cacti=[];spawn=1.1;
+      document.getElementById('hint').textContent='Super! Weiter mit Level '+level+' – Leertaste zum Springen.';
+    }
+  }
+}
+function loop(now){
+  const dt=Math.min((now-last)/1000,.04);
+  last=now;update(dt);draw();requestAnimationFrame(loop);
+}
+last=performance.now();requestAnimationFrame(loop);
+</script>
+</body>
+</html>
